@@ -33,8 +33,8 @@ setpdy.sh
 # ---------------------------------------------------------------------
 # COM directories (input/output)
 # ---------------------------------------------------------------------
-export COMIN="${COMIN:-${COMROOT}/${NET}/${model_ver}/${RUN}.${PDY}}"
-export COMOUT="${COMOUT:-${COMROOT}/${NET}/${model_ver}/${RUN}.${PDY}}"
+export COMIN="${COMIN:-${COMROOT}/${NET}/${model_ver}/${RUN}.${PDY}/${cyc}}"
+export COMOUT="${COMOUT:-${COMROOT}/${NET}/${model_ver}/${RUN}.${PDY}/${cyc}}"
 mkdir -p ${COMIN}
 mkdir -p ${COMOUT}
 
