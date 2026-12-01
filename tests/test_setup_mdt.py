@@ -63,6 +63,39 @@ class MDTSetupTests(unittest.TestCase):
             generator.generate()
         return generator
 
+    def test_common_leadtimes_are_rejected(self):
+        base = deepcopy(self.base)
+        base["common"]["leadtimes"] = {"start": 0, "step": 1, "stop": 6}
+        with self.assertRaisesRegex(ValueError, "common.leadtimes.*not supported"):
+            self.generate(base)
+
+    def test_sample_task_leadtimes_and_postprocessing(self):
+        cases = (
+            ("config_base_hrrrcast_hrrr_ctest.yaml", {"start": 0, "end": 6, "step": 1}),
+            ("config_base_eagle_gfs_ctest.yaml", {"start": 6, "end": 24, "step": 6}),
+        )
+        for filename, expected in cases:
+            with self.subTest(sample=filename):
+                with (ROOT / "parm" / "config_samples" / filename).open() as stream:
+                    base = yaml.safe_load(stream)
+                self.generate(base)
+                grid = yaml.safe_load((self.directory / "config_vx_grid2grid.yaml").read_text())
+                post = yaml.safe_load((self.directory / "config_postwxvx_grid.yaml").read_text())
+                self.assertEqual(grid["leadtimes"], base["vx_grid2grid"]["leadtimes"])
+                self.assertEqual(post["leadtimes"], expected)
+
+        with (ROOT / "parm" / "config_samples" / "config_base_eagle_gfs_ctest.yaml").open() as stream:
+            base = yaml.safe_load(stream)
+        base["vx_grid2obs"]["leadtimes"] = {"start": 0, "step": 3, "stop": 18}
+        base["prewxvx"]["leadtimes"] = {"step": 3, "stop": 12}
+        self.generate(base)
+        obs = yaml.safe_load((self.directory / "config_postwxvx_obs.yaml").read_text())
+        pre = yaml.safe_load((self.directory / "config_prewxvx.yaml").read_text())
+        grid = yaml.safe_load((self.directory / "config_postwxvx_grid.yaml").read_text())
+        self.assertEqual(obs["leadtimes"], {"start": 0, "end": 18, "step": 3})
+        self.assertEqual((pre["lead_time"], pre["freq"]), (12, "3h"))
+        self.assertEqual(grid["leadtimes"], {"start": 6, "end": 24, "step": 6})
+
     def test_selected_mdt_sections_and_existing_task(self):
         base = deepcopy(self.base)
         base["task_list"] = ["vx_grid2grid", "mdt_tmp", "mdt_wind", "mdt_aod"]

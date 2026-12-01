@@ -24,10 +24,6 @@ task_list:
   - vx_grid2obs
   - postwxvx_grid
   - postwxvx_obs
-# Shared leadtimes belong in common. For different verification windows,
-# vx_grid2grid.leadtimes drives prewxvx and postwxvx_grid, while
-# vx_grid2obs.leadtimes drives postwxvx_obs. prewxvx.leadtimes can override
-# the grid leadtimes for prewxvx alone.
 tasks:
   prewxvx:
     groups:
@@ -85,10 +81,6 @@ common:
     start: '2022-02-03T12:00:00'
     step: 0
     stop: '2022-02-03T12:00:00'
-  leadtimes:
-    start: '6:00:00'
-    step: '6:00:00'
-    stop: '24'
 var_common:
   variables:
     t2m:
@@ -152,6 +144,10 @@ vx_common:
       forecast: '{{ meta.workdir }}/grids/forecast'
     run: '{{ meta.workdir }}'
 vx_grid2grid:
+  leadtimes:
+    start: '6:00:00'
+    step: '6:00:00'
+    stop: '24'
   truth:
     name: '{{ app.truth_grid_model }}'
     type: grid
@@ -164,6 +160,10 @@ vx_grid2grid:
     grids:
       truth: '{{ meta.workdir }}/grids/truth'
 vx_grid2obs:
+  leadtimes:
+    start: '6:00:00'
+    step: '6:00:00'
+    stop: '24'
   truth:
     name: '{{ app.truth_obs_model }}'
     type: point

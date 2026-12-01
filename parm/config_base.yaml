@@ -29,10 +29,6 @@ task_list:
   - mdt_aod
   - mdt_temp
   - mdt_wind
-# Shared leadtimes belong in common. For different verification windows,
-# vx_grid2grid.leadtimes drives prewxvx and postwxvx_grid, while
-# vx_grid2obs.leadtimes drives postwxvx_obs. prewxvx.leadtimes can override
-# the grid leadtimes for prewxvx alone.
 tasks:
   vx_grid2grid:
     groups:

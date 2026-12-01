@@ -237,6 +237,13 @@ class ConfigGenerator:
                 "to lists of parameter group names."
             )
 
+        common = config.get("common", {})
+        if isinstance(common, dict) and "leadtimes" in common:
+            raise ValueError(
+                "'common.leadtimes' is not supported; set leadtimes "
+                "in the verification task groups instead."
+            )
+
         self.config = config
 
         task_list = self.config.get("task_list", [])
@@ -508,7 +515,7 @@ class ConfigGenerator:
             common = self.config.get("common", {})
     
             cycles = common.get("cycles", {})
-            leadtimes = deepcopy(common.get("leadtimes", {}))
+            leadtimes: dict[str, Any] = {}
             variables = self.config.get(
                 variable_groups[task_name], {}
             ).get("variables", {})
