@@ -30,7 +30,7 @@ tasks:
     hpc:
       memory_per_node: null
       nprocs: 1
-      walltime: "00:25:00"
+      walltime: "00:20:00"
     external_data: true
   postwxvx_grid:
     groups:
@@ -40,7 +40,7 @@ tasks:
     hpc:
       memory_per_node: null
       nprocs: 1
-      walltime: "01:00:00"
+      walltime: "00:30:00"
     external_data: false
 common:
   cycles:
@@ -88,7 +88,7 @@ var_common:
 vx_grid2grid:
   leadtimes:
     start: 0
-    step: 1
+    step: 3
     stop: 6
   forecast:
     name: '{{ app.exp_case_name }}'
