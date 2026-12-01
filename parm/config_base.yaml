@@ -1,7 +1,7 @@
 app:
   account: epic
-  exp_case_name: test_eagle_lam
-  forecast_type: eagle
+  exp_case_name: test_gefs_mdt
+  forecast_type: gefs
   platform: ursa
   run_type: ctest
   truth_grid_model: HRRR
@@ -9,7 +9,7 @@ app:
   truth_prcp_model: STAGEIV
   workflow_manager: None
 nco_vars:
-  COMINeagle: '{{ HOMEufsvrf }}/fix/data_{{ app.platform }}/ctest/eagle/inference_output'
+  COMINgefs: '{{ HOMEufsvrf }}/fix/data_{{ app.platform }}/ctest/gefs/forecast'
   envir: test
   KEEPDATA: 'YES'
   model_ver: v0.0.1
@@ -20,30 +20,20 @@ config_common:
   - app
   - nco_vars
 task_list:
-  - prewxvx
   - vx_grid2grid
   - vx_grid2obs
   - vx_grid2prcp
   - postwxvx_grid
   - postwxvx_obs
   - postwxvx_prcp
+  - mdt_aod
   - mdt_temp
   - mdt_wind
-  - mdt_aod
 # Shared leadtimes belong in common. For different verification windows,
 # vx_grid2grid.leadtimes drives prewxvx and postwxvx_grid, while
 # vx_grid2obs.leadtimes drives postwxvx_obs. prewxvx.leadtimes can override
 # the grid leadtimes for prewxvx alone.
 tasks:
-  prewxvx:
-    groups:
-      - common
-      - prewxvx
-    hpc:
-      memory_per_node: null
-      nprocs: 1
-      walltime: "00:10:00"
-    external_data: false
   vx_grid2grid:
     groups:
       - common
@@ -107,6 +97,18 @@ tasks:
       nprocs: 1
       walltime: "00:05:00"
     external_data: false
+  mdt_aod:
+    groups:
+      data: [gefs_model, icap_mme_model, aeronet_obs]
+      pairing: [pair_gefs_obs, pair_icap_obs, pair_gefs_icap]
+      combine: [obs_comparison]
+      statistics: [obs_stats, model_bias_stats]
+      plots: [obs_spatial_map, model_bias_map]
+    hpc:
+      memory_per_node: null
+      nprocs: 1
+      walltime: "00:30:00"
+    external_data: false
   mdt_temp:
     groups:
       data: [gfs_model, igra2_obs]
@@ -125,18 +127,6 @@ tasks:
       pairing: [pair_gfs_ish]
       statistics: [wind_stats]
       plots: [timeseries_rmse, scatter_wind, spatial_bias_wind, conditional_quantile_wind]
-    hpc:
-      memory_per_node: null
-      nprocs: 1
-      walltime: "00:30:00"
-    external_data: false
-  mdt_aod:
-    groups:
-      data: [gefs_model, icap_mme_model, aeronet_obs]
-      pairing: [pair_gefs_obs, pair_icap_obs, pair_gefs_icap]
-      combine: [obs_comparison]
-      statistics: [obs_stats, model_bias_stats]
-      plots: [obs_spatial_map, model_bias_map]
     hpc:
       memory_per_node: null
       nprocs: 1
@@ -266,18 +256,6 @@ vx_grid2prcp:
   paths:
     grids:
       truth: '{{ meta.workdir }}/grids/truth'
-prewxvx:
-  forecast_path: '{{ nco_vars.COMINeagle }}'
-  lam_index: 64220
-  lcc_info:
-    n_x: 338
-    n_y: 190
-  levels:
-  - 250
-  - 500
-  - 850
-  output_path: '{{ DATA }}/post_prewxvx'
-  model_type: nested-lam
 postwxvx_grid:
   work_path: '{{ DATA }}'
   stat_prefix: 'grid_stat_{{ app.exp_case_name }}'

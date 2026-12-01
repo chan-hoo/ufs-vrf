@@ -29,10 +29,9 @@ fi
 # Copy forecast data
 
 
-# Update configuration file with temporary working directory.
+# Copy configuration file to temporary working directory.
 config_fn="config_mdt_aod.yaml"
-config_content=$(<"${exp_case_path}/configs/${config_fn}")
-printf '%s\n' "${config_content//'{{ DATA }}'/${DATA}}" > "${DATA}/${config_fn}"
+cpreq "${exp_case_path}/configs/${config_fn}" ${DATA}/.
 
 # Validate configuration.
 mdt validate ${config_fn}
