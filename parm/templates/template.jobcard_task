@@ -65,6 +65,8 @@ module list
 # Activate conda environment
 {%- if task_name in ["postwxvx_grid", "postwxvx_obs"] %}
 source ${HOMEufsvrf}/sorc/activate_plot.sh
+{%- elif task_name in ["mdt_aod", "mdt_temp", "mdt_wind"] %}
+source ${HOMEufsvrf}/sorc/activate_mdt.sh
 {%- else %}
 source ${HOMEufsvrf}/sorc/activate_wxvx.sh
 {%- endif %}

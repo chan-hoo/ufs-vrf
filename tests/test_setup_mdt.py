@@ -15,6 +15,28 @@ SPEC.loader.exec_module(setup)
 
 
 class MDTSetupTests(unittest.TestCase):
+    def test_jobcard_activates_task_environment(self):
+        env = setup.Environment(loader=setup.FileSystemLoader(ROOT / "parm" / "templates"))
+        template = env.get_template("template.jobcard_task")
+        for task, environment in (
+            ("mdt_aod", "mdt"),
+            ("mdt_temp", "mdt"),
+            ("mdt_wind", "mdt"),
+            ("postwxvx_grid", "plot"),
+            ("postwxvx_obs", "plot"),
+            ("vx_grid2grid", "wxvx"),
+        ):
+            with self.subTest(task=task):
+                jobcard = template.render(task_name=task)
+                activation_lines = [
+                    line for line in jobcard.splitlines()
+                    if line.startswith("source ${HOMEufsvrf}/sorc/activate_")
+                ]
+                self.assertEqual(
+                    activation_lines,
+                    [f"source ${{HOMEufsvrf}}/sorc/activate_{environment}.sh"],
+                )
+
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
