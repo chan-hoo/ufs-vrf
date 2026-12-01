@@ -42,6 +42,15 @@ suite {{ exp_case_name }}
         task jufsvrf_postwxvx_prcp
             trigger jufsvrf_vx_grid2prcp == complete
 {% endif %}
+{% if "mdt_aod" in task_list %}
+        task jufsvrf_mdt_aod
+{% endif %}
+{% if "mdt_temp" in task_list %}
+        task jufsvrf_mdt_temp
+{% endif %}
+{% if "mdt_wind" in task_list %}
+        task jufsvrf_mdt_wind
+{% endif %}
     endfamily
 endsuite
 
