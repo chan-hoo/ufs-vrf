@@ -1,6 +1,6 @@
 [submodule "sorc/mdt"]
 	path = sorc/mdt
-	url = https://github.com/NOAA-EMC/mdt.git
+	url = https://github.com/chan-hoo/mdt.git
 	ignore = dirty
 [submodule "sorc/wxvx"]
 	path = sorc/wxvx
