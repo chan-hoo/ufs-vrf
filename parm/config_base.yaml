@@ -22,10 +22,8 @@ config_common:
 task_list:
   - vx_grid2grid
   - vx_grid2obs
-  - vx_grid2prcp
   - postwxvx_grid
   - postwxvx_obs
-  - postwxvx_prcp
   - mdt_aod
   - mdt_temp
   - mdt_wind
@@ -52,17 +50,6 @@ tasks:
       nprocs: 1
       walltime: "00:15:00"
     external_data: true
-  vx_grid2prcp:
-    groups:
-      - common
-      - var_prcp
-      - vx_common
-      - vx_grid2prcp
-    hpc:
-      memory_per_node: null
-      nprocs: 1
-      walltime: "00:10:00"
-    external_data: false
   postwxvx_grid:
     groups:
       - common
@@ -83,16 +70,6 @@ tasks:
       nprocs: 1
       walltime: "00:05:00"
     external_data: false
-  postwxvx_prcp:
-    groups:
-      - common
-      - var_prcp
-      - postwxvx_prcp
-    hpc:
-      memory_per_node: null
-      nprocs: 1
-      walltime: "00:05:00"
-    external_data: false
   mdt_aod:
     groups:
       data: [gefs_model, icap_mme_model, aeronet_obs]
@@ -104,7 +81,7 @@ tasks:
       memory_per_node: null
       nprocs: 1
       walltime: "00:30:00"
-    external_data: false
+    external_data: true
   mdt_temp:
     groups:
       data: [gfs_model, igra2_obs]
@@ -116,7 +93,7 @@ tasks:
       memory_per_node: null
       nprocs: 1
       walltime: "00:30:00"
-    external_data: false
+    external_data: true
   mdt_wind:
     groups:
       data: [gfs_model, ish_lite_obs]
@@ -127,12 +104,12 @@ tasks:
       memory_per_node: null
       nprocs: 1
       walltime: "00:30:00"
-    external_data: false
+    external_data: true
 common:
   cycles:
-    start: '2026-11-18T06:00:00'
+    start: '2023-01-01T00:00:00'
     step: 0
-    stop: '2026-11-18T06:00:00'
+    stop: '2023-01-01T00:00:00'
 var_common:
   variables:
     t2m:
@@ -173,11 +150,6 @@ var_common:
       levels:
       - 10
       name: 10v
-var_prcp:
-  variables:
-    accum_tp:
-      level_type: surface
-      name: tp
 vx_common:
   forecast:
     coords:
@@ -236,28 +208,10 @@ vx_grid2obs:
     to: G104
   paths:
     obs: '{{ meta.workdir }}/obs'
-vx_grid2prcp:
-  leadtimes:
-    start: '6:00:00'
-    step: '6:00:00'
-    stop: '12'
-  truth:
-    name: '{{ app.truth_prcp_model }}'
-    type: grid
-    url: '{{ truth_data.truth_prcp_urls[app.truth_prcp_model] }}'
-  ncdiffs: true
-  regrid:
-    method: NEAREST
-    to: forecast
-  paths:
-    grids:
-      truth: '{{ meta.workdir }}/grids/truth'
 postwxvx_grid:
   work_path: '{{ DATA }}'
   stat_prefix: 'grid_stat_{{ app.exp_case_name }}'
 postwxvx_obs:
   work_path: '{{ DATA }}'
   stat_prefix: 'point_stat_{{ app.exp_case_name }}'
-postwxvx_prcp:
-  work_path: '{{ DATA }}'
-  stat_prefix: 'grid_stat_{{ app.exp_case_name }}'
+
