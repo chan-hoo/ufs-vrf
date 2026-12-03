@@ -25,8 +25,6 @@ task_list:
   - postwxvx_grid
   - postwxvx_obs
   - mdt_aod
-  - mdt_temp
-  - mdt_wind
 tasks:
   vx_grid2grid:
     groups:
@@ -72,34 +70,12 @@ tasks:
     external_data: false
   mdt_aod:
     groups:
-      data: [gefs_model, icap_mme_model, aeronet_obs]
-      pairing: [pair_gefs_obs, pair_icap_obs, pair_gefs_icap]
-      combine: [obs_comparison]
-      statistics: [obs_stats, model_bias_stats]
-      plots: [obs_spatial_map, model_bias_map]
-    hpc:
-      memory_per_node: null
-      nprocs: 1
-      walltime: "00:30:00"
-    external_data: true
-  mdt_temp:
-    groups:
-      data: [gfs_model, igra2_obs]
-      pairing: [pair_gfs_igra]
-      reductions: [gfs_igra_profile_average]
-      statistics: [profile_stats]
-      plots: [vertical_profile_comparison]
-    hpc:
-      memory_per_node: null
-      nprocs: 1
-      walltime: "00:30:00"
-    external_data: true
-  mdt_wind:
-    groups:
-      data: [gfs_model, ish_lite_obs]
-      pairing: [pair_gfs_ish]
-      statistics: [wind_stats]
-      plots: [timeseries_rmse, scatter_wind, spatial_bias_wind, conditional_quantile_wind]
+      data: [gefs_model, gcafs_model, aeronet_obs]
+      pairing: [pair_gefs_aeronet, pair_gcafs_aeronet]
+      combine: [model_comparison]
+      statistics: [aod_stats]
+      plots: [spatial_aod, scatter_aod, timeseries_bias, timeseries_rmse, taylor]
+      save: [save_aeronet_obs, save_paired_gefs, save_paired_gcafs, save_model_comparison]
     hpc:
       memory_per_node: null
       nprocs: 1
