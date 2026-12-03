@@ -6,3 +6,5 @@ dependencies:
   - esmpy
   - uv
   - c-compiler
+  - cxx-compiler
+  - mpich
