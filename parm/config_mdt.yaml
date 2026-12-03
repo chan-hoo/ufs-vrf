@@ -24,6 +24,16 @@ data:
       network_timeout: 60.0
       max_concurrent_requests: 16
 
+  gcafs_model:
+    type: "gefs"
+    kwargs:
+      files: /gpfs/f6/bil-fire3/scratch/Barry.Baker/tmp/gefs*/12/chem/pgrb2ap25/*.grib2
+      filters:
+        typeOfFirstFixedSurface: 10 # Entire atmosphere aerosol variables
+        shortName: "totAOD550"
+      sel:
+        lead_time: [0, 3, 6, 9, 12, 15, 18, 21]
+
   gefs_model:
     type: "gefs"
     kwargs:
@@ -45,7 +55,15 @@ data:
   aeronet_obs:
     type: "aeronet"
     kwargs:
-      dates: ~  # Auto-filled from common/cycles.start
+      # AERONET data are retrieved from remote source (no local zarr required).
+      start_date: ~
+      end_date: ~
+      # Chunk long ranges to reduce risk of remote endpoint resets/timeouts.
+      n_chunks: 4
+      retries: 8
+      backoff_factor: 1.5
+      interp_to_aod_values: [550., 670.]
+      freq: "h"
 
   icap_mme_model:
     type: "icap_mme"
