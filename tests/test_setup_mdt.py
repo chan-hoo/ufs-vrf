@@ -2,6 +2,7 @@ import importlib.util
 import tempfile
 import unittest
 from copy import deepcopy
+from datetime import datetime
 from pathlib import Path
 from unittest.mock import patch
 
@@ -68,6 +69,42 @@ class MDTSetupTests(unittest.TestCase):
         base["common"]["leadtimes"] = {"start": 0, "step": 1, "stop": 6}
         with self.assertRaisesRegex(ValueError, "common.leadtimes.*not supported"):
             self.generate(base)
+
+    def test_mdt_file_path_templates(self):
+        template = "{{ HOMEufsvrf }}/fix/data_{{ app.platform }}/ctest/gefs*/{{ hh }}/chem/pgrb2ap25/*.grib2"
+        mdt = deepcopy(self.mdt)
+        mdt["data"]["gcafs_model"]["kwargs"]["files"] = template
+        mdt_path = self.directory / "config_mdt.yaml"
+        mdt_path.write_text(yaml.safe_dump(mdt))
+
+        for start, hour, platform in (
+            ("2023-01-01T00:00:00", "00", "ursa"),
+            ("2023-01-01T06:00:00", "06", "hercules"),
+            (datetime(2023, 1, 1, 12), "12", "orion"),
+        ):
+            with self.subTest(start=start, platform=platform):
+                base = deepcopy(self.base)
+                base["app"]["platform"] = platform
+                base["task_list"] = ["mdt_aod"]
+                base["common"]["cycles"]["start"] = start
+                base["common"]["cycles"]["stop"] = "2023-01-02T18:00:00"
+                generator = self.generate(base, script_dir=self.directory)
+                output = yaml.safe_load(
+                    (self.directory / "config_mdt_aod.yaml").read_text()
+                )
+                kwargs = output["data"]["gcafs_model"]["kwargs"]
+                self.assertEqual(
+                    kwargs["files"],
+                    f"{generator.repo_dir}/fix/data_{platform}/ctest/gefs*/{hour}/chem/pgrb2ap25/*.grib2",
+                )
+                self.assertEqual(kwargs["filters"], mdt["data"]["gcafs_model"]["kwargs"]["filters"])
+                self.assertEqual(output["data"]["gefs_model"]["kwargs"]["start_date"], "2023-01-01")
+                self.assertEqual(output["data"]["gefs_model"]["kwargs"]["end_date"], "2023-01-02")
+
+        self.assertEqual(
+            yaml.safe_load(mdt_path.read_text())["data"]["gcafs_model"]["kwargs"]["files"],
+            template,
+        )
 
     def test_sample_task_leadtimes_and_postprocessing(self):
         cases = (

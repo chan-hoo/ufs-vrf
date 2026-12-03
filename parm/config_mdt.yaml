@@ -6,7 +6,7 @@ data:
   gcafs_model:
     type: "gefs"
     kwargs:
-      files: /gpfs/f6/bil-fire3/scratch/Barry.Baker/tmp/gefs*/12/chem/pgrb2ap25/*.grib2
+      files: "{{ HOMEufsvrf }}/fix/data_{{ app.platform }}/ctest/gefs*/{{ hh }}/chem/pgrb2ap25/*.grib2"
       filters:
         typeOfFirstFixedSurface: 10 # Entire atmosphere aerosol variables
         shortName: "totAOD550"

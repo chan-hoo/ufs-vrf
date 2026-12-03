@@ -1262,7 +1262,12 @@ class ConfigGenerator:
                     task_config[section] = {
                         name: deepcopy(source[name]) for name in names
                     }
-                
+
+                resolution_context: dict[str, Any] = {
+                    "HOMEufsvrf": str(self.repo_dir),
+                    "app": self.config["app"],
+                }
+
                 # For 'data' section, populate dates from common/cycles
                 if "data" in task_config:
                     cycles = self.config.get("common", {}).get("cycles", {})
@@ -1275,6 +1280,7 @@ class ConfigGenerator:
                             start_dt = datetime.fromisoformat(str(start_date_str))
                         else:
                             start_dt = start_date_str
+                        resolution_context["hh"] = start_dt.strftime("%H")
                         start_date_formatted = start_dt.strftime("%Y-%m-%d")
                         stop_date_formatted = start_date_formatted
                         
@@ -1295,6 +1301,10 @@ class ConfigGenerator:
                                     kwargs["start_date"] = start_date_formatted
                                 if "end_date" in kwargs:
                                     kwargs["end_date"] = stop_date_formatted
+
+                task_config = resolve_config_references(
+                    task_config, resolution_context,
+                )
             else:
                 if not isinstance(group_names, list):
                     raise ValueError(
