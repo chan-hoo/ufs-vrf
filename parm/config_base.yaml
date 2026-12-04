@@ -70,12 +70,11 @@ tasks:
     external_data: false
   mdt_aod:
     groups:
-      data: [gefs_model, gcafs_model, aeronet_obs]
-      pairing: [pair_gefs_aeronet, pair_gcafs_aeronet]
-      combine: [model_comparison]
-      statistics: [aod_stats]
-      plots: [spatial_aod, scatter_aod, timeseries_bias, timeseries_rmse, taylor]
-      save: [save_aeronet_obs, save_paired_gefs, save_paired_gcafs, save_model_comparison]
+      data: [gcafs_met, era5_obs]
+      prep: [store_dir, summary_file]
+      pairing: [pair_gcafs_era5]
+      statistics: [temp_stats,dewpoint_stats,uwind_stats,vwind_stats,pressure_stats]
+      plots: [temp_spatial]
     hpc:
       memory_per_node: null
       nprocs: 1

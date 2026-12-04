@@ -3,156 +3,91 @@
 # Users should not modify these date values.
 
 data:
-  gcafs_model:
+  gcafs_met:
     type: "gefs"
     kwargs:
-      files: "{{ HOMEufsvrf }}/fix/data_{{ app.platform }}/ctest/gefs/gefs*/{{ hh }}/chem/pgrb2ap25/*.grib2"
+      files:
+        - /gpfs/f6/bil-fire3/world-shared/Barry.Baker/gcafs/gcafs.2026050[1-7]/12/products/atmos/grib2/1p00/gcafs.t12z.flux.1p00.f0[012]*.grib2
       filters:
-        typeOfFirstFixedSurface: 10 # Entire atmosphere aerosol variables
-        shortName: "totAOD550"
+        shortName: ["TMP", "DPT", "UGRD", "VGRD", "PRES"]
+        typeOfFirstFixedSurface: [103, 105, 1]
       sel:
         lead_time: [0, 3, 6, 9, 12, 15, 18, 21]
-
-  gefs_model:
-    type: "gefs"
-    kwargs:
-      start_date: ~  # Auto-filled from common/cycles.start
-      end_date: ~  # Auto-filled from common/cycles.stop
-      product: "aerosol"
-      lead_time: [0, 3, 6, 9, 12, 15, 18, 21, 24]
-      filters:
-        typeOfFirstFixedSurface: 10 # Entire atmosphere aerosol variables
-        shortName: ["totAOD550"]
     zarr_store:
       enabled: true
       backend: "icechunk"
-      icechunk_url: "./zarr_stores/gefs_aerosol_icechunk"
+      icechunk_url: "./zarr_stores/gcafs_met_may_icechunk"
       max_scan_attempts: 5
       network_timeout: 300.0
       max_concurrent_requests: 4
 
-  aeronet_obs:
-    type: "aeronet"
-    kwargs:
-      # AERONET data are retrieved from remote source (no local zarr required).
-      start_date: ~
-      end_date: ~
-      # Chunk long ranges to reduce risk of remote endpoint resets/timeouts.
-      n_chunks: 4
-      retries: 8
-      backoff_factor: 1.5
-      interp_to_aod_values: [550., 670.]
-      freq: "h"
+  era5_obs:
+    type: "era5"
+    family: era5
+    options:
+      source: aws            # anonymous public Icechunk (arco = GCS fallback)
+      variables: ["temperature_2m", "dewpoint_temperature_2m", "u_wind_10m", "v_wind_10m", "surface_pressure"]
+      dates: ["2026-05-01", "2026-10-31"]   # hourly range covering all model valid times
+    # bbox: [-130.0, 20.0, -60.0, 55.0]     # CONUS (west, south, east, north)
+    # REMOTE: prep materializes real local zarr; compute never touches AWS.
+
+prep:
+  store_dir: ./zarr_stores
+  summary_file: prep_summary_era5.json
 
 pairing:
-  pair_gefs_aeronet:
-    source: "gefs_model"
-    target: "aeronet_obs"
-    method: "nearest"
-
-  pair_gcafs_aeronet:
-    source: "gcafs_model"
-    target: "aeronet_obs"
-    method: "nearest"
-
-combine:
-  model_comparison:
-    sources:
-      - pair_gefs_aeronet
-      - pair_gcafs_aeronet
-    dim: "model"
+  pair_gcafs_era5:
+    source: "gcafs_met"
+    target: "era5_obs"
+    method: "bilinear"       # model 1-deg -> ERA5 0.25-deg reference grid
 
 statistics:
-  aod_stats:
-    input: "model_comparison"
-    metrics: ["rmse", "mb", "mae", "mse", "mape", "ioa_m", "fac2", "r2", "d1", "e1", "ac", "fss", "vets", "wassersteindistance"]
+  temp_stats:
+    input: "pair_gcafs_era5"
+    metrics: ["rmse", "mb", "mae", "r2"]
     kwargs:
-      obs_var: "aod_550nm"
-      mod_var: "totAOD550"
-      savename: "gefs_gcafs_aeronet_stats.md"
+      obs_var: "temperature_2m"
+      mod_var: "TMP"
+      savename: "gcafs_era5_temp_stats.md"
+  dewpoint_stats:
+    input: "pair_gcafs_era5"
+    metrics: ["rmse", "mb", "mae", "r2"]
+    kwargs:
+      obs_var: "dewpoint_temperature_2m"
+      mod_var: "DPT"
+      savename: "gcafs_era5_dewpoint_stats.md"
+  uwind_stats:
+    input: "pair_gcafs_era5"
+    metrics: ["rmse", "mb", "mae", "r2"]
+    kwargs:
+      obs_var: "u_wind_10m"
+      mod_var: "UGRD"
+      savename: "gcafs_era5_uwind_stats.md"
+  vwind_stats:
+    input: "pair_gcafs_era5"
+    metrics: ["rmse", "mb", "mae", "r2"]
+    kwargs:
+      obs_var: "v_wind_10m"
+      mod_var: "VGRD"
+      savename: "gcafs_era5_vwind_stats.md"
+  pressure_stats:
+    input: "pair_gcafs_era5"
+    metrics: ["rmse", "mb", "mae", "r2"]
+    kwargs:
+      obs_var: "surface_pressure"
+      mod_var: "PRES"
+      savename: "gcafs_era5_pressure_stats.md"
 
 plots:
-  # Maps cannot overlay two models meaningfully, so this renders as a facet
-  # grid: one bias-map panel per model with shared color limits.
-  spatial_aod:
-    input: "model_comparison"
-    type: "spatial_bias_scatter"
+  temp_spatial:
+    input: "pair_gcafs_era5"
+    type: "spatial_bias"
     kwargs:
-      savename: "gefs_gcafs_aeronet_spatial.png"
-      title: "GEFS and GCAFS vs AERONET AOD Bias"
-      style: "pivotal_weather"
-      discrete: false
-      cbar_label: "AOD Bias (Model - Obs)"
-      col1: "aod_550nm"
-      col2: "totAOD550"
-      fact: 0.2
-      vmin: -0.5
-      vmax: 0.5
-      col_wrap: 2
-
-  # Scatter, timeseries and Taylor classes accept several model variables,
-  # so both models are drawn on one shared axis per figure.
-  scatter_aod:
-    input: "model_comparison"
-    type: "scatter"
-    kwargs:
-      savename: "gefs_gcafs_aeronet_scatter.png"
-      var1: "aod_550nm"
-      var2: "totAOD550"
-      title: "GEFS and GCAFS vs AERONET AOD"
-      edgecolors: 'black'
-      linewidths: 0.1
-      alpha: 0.7
-
-  timeseries_bias:
-    input: "model_comparison"
-    type: "timeseriesstat"
-    kwargs:
-      savename: "gefs_gcafs_aeronet_timeseries_bias.png"
-      title: "GEFS and GCAFS vs AERONET AOD Bias"
-      var1: "aod_550nm"
-      var2: "totAOD550"
-      freq: "3h"
-
-  timeseries_rmse:
-    input: "model_comparison"
-    type: "timeseriesstat"
-    kwargs:
-      savename: "gefs_gcafs_aeronet_timeseries_rmse.png"
-      title: "GEFS and GCAFS vs AERONET AOD RMSE"
-      var1: "aod_550nm"
-      var2: "totAOD550"
-      freq: "3h"
-      stat: "rmse"
-      markersize: 1
-
-  taylor:
-    input: "model_comparison"
-    type: "taylor"
-    kwargs:
-      savename: "gefs_gcafs_aeronet_taylor.png"
-      title: "GEFS and GCAFS vs AERONET AOD"
-      col1: "aod_550nm"
-      col2: "totAOD550"
-      label1: "AERONET AOD"
-
-save:
-  save_aeronet_obs:
-    input: "aeronet_obs"
-    backend: "zarr"
-    url: "./zarr_stores/aeronet_obs_saved.zarr"
-
-  save_paired_gefs:
-    input: "pair_gefs_aeronet"
-    backend: "zarr"
-    url: "./zarr_stores/pair_gefs_aeronet_saved.zarr"
-
-  save_paired_gcafs:
-    input: "pair_gcafs_aeronet"
-    backend: "zarr"
-    url: "./zarr_stores/pair_gcafs_aeronet_saved.zarr"
-
-  save_model_comparison:
-    input: "model_comparison"
-    backend: "zarr"
-    url: "./zarr_stores/gefs_gcafs_comparison_saved.zarr"
+      savename: "gcafs_era5_temp_spatial.png"
+      title: "GCAFS vs ERA5 2m Temperature Bias"
+      col1: "temperature_2m"
+      col2: "TMP"
+      cbar_kwargs:
+        label: "T Bias (Model - Obs, K)"
+      lon_coord: "longitude"
+      lat_coord: "latitude"
