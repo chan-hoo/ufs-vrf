@@ -71,6 +71,10 @@ source ${HOMEufsvrf}/sorc/activate_mdt.sh
 source ${HOMEufsvrf}/sorc/activate_wxvx.sh
 {%- endif %}
 
+# Keep Conda executables ahead of HPC module-provided executables.
+export PATH="${CONDA_PREFIX}/bin:${PATH}"
+hash -r
+
 # ---------------------------------------------------------------------
 # Environment variables
 # ---------------------------------------------------------------------
