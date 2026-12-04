@@ -31,7 +31,7 @@ cat > "$bin/uv" <<'EOF'
 #!/usr/bin/env bash
 set -euo pipefail
 [[ "$UV_PROJECT_ENVIRONMENT" == "$EXPECTED_MDT_ENV" ]]
-[[ "$*" == "sync --no-active --frozen --extra prefect --extra dask --inexact" ]]
+[[ "$*" == "sync --active --frozen --extra prefect --extra dask --inexact" ]]
 [[ "$VIRTUAL_ENV" == "/unrelated/virtualenv" ]]
 printf '#!/usr/bin/env bash\necho "mdt test"\n' > "$EXPECTED_MDT_ENV/bin/mdt"
 chmod +x "$EXPECTED_MDT_ENV/bin/mdt"
