@@ -271,6 +271,9 @@ sync_wxvx() {
         conda install --yes --prefix "$INSTALLDIR" --override-channels -c conda-forge conda-build
     fi
 
+    echo "Using conda-build:"
+    "$INSTALLDIR/bin/conda-build" --version
+
     mkdir -p "$channel"
     conda build "$INSTALL_ROOT/wxvx/recipe" \
         --no-test --no-anaconda-upload --output-folder "$channel" \

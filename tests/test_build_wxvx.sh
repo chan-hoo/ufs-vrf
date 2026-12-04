@@ -50,7 +50,11 @@ conda() {
             ;;
         install)
             if [[ "$*" == *"--prefix $TEST_ROOT/conda --override-channels"* ]]; then
-                touch "$TEST_ROOT/conda/bin/conda-build"
+                cat > "$TEST_ROOT/conda/bin/conda-build" <<'CB'
+#!/usr/bin/env bash
+printf 'conda-build %s\n' "$*" >> "$TEST_LOG"
+echo "conda-build test version"
+CB
                 chmod +x "$TEST_ROOT/conda/bin/conda-build"
             else
                 [[ "$*" == *"--prefix $EXPECTED_WXVX_ENV --force-reinstall"* ]]
@@ -86,6 +90,7 @@ cd "$root"
 
 # An existing environment must be updated, not skipped.
 bash "$repo_root/sorc/build_ufsvrf.sh" wxvx --refresh
+grep -Fq "conda-build --version" "$log"
 grep -Fq "file://$root/conda/wxvx-channel::wxvx=0.8.1=py_0" "$log"
 grep -Fq "run --prefix $env_dir python -m pip install --no-deps --force-reinstall $root/eagle-tools" "$log"
 [[ -x "$env_dir/bin/wxvx" ]]
