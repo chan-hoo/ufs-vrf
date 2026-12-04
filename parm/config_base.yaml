@@ -2,7 +2,7 @@ app:
   account: epic
   exp_case_name: test_gefs_mdt
   forecast_type: gefs
-  platform: ursa
+  platform: gaea-c6
   run_type: ctest
   truth_grid_model: HRRR
   truth_obs_model: PREPBUFR
