@@ -9,7 +9,7 @@ source "${USHufsvrf}/yaml_utils.sh"
 config_common="${exp_case_path}/configs/config_common.yaml"
 
 # Read common configuration values.
-external_data=$(read_yaml "${config_common}" "external_data_mdt_aod")
+external_data=$(read_yaml "${config_common}" "external_data_mdt_prep")
 external_data=$(printf '%s' "${external_data}" | tr '[:upper:]' '[:lower:]')
 platform=$(read_yaml "${config_common}" "platform")
 run_type=$(read_yaml "${config_common}" "run_type")
@@ -30,7 +30,7 @@ fi
 
 
 # Copy configuration file to temporary working directory.
-config_fn="config_mdt_aod.yaml"
+config_fn="config_mdt_prep.yaml"
 cpreq "${exp_case_path}/configs/${config_fn}" ${DATA}/.
 
 # Validate configuration.

@@ -6,6 +6,7 @@ data:
   gcafs_met:
     type: "gefs"
     kwargs:
+      # Same field set/store as gcafs_era5_surface_gaea.yaml (shared cache).
       files:
         - /gpfs/f6/bil-fire3/world-shared/Barry.Baker/gcafs/gcafs.2026050[1-7]/12/products/atmos/grib2/1p00/gcafs.t12z.flux.1p00.f0[012]*.grib2
       filters:
@@ -21,73 +22,72 @@ data:
       network_timeout: 300.0
       max_concurrent_requests: 4
 
-  era5_obs:
-    type: "era5"
-    family: era5
+  ghcnh_obs:
+    type: "ghcnh"
+    family: ghcnh
     options:
-      source: aws            # anonymous public Icechunk (arco = GCS fallback)
-      variables: ["temperature_2m", "dewpoint_temperature_2m", "u_wind_10m", "v_wind_10m", "surface_pressure"]
-      dates: ["2026-05-01", "2026-10-31"]   # hourly range covering all model valid times
-    # bbox: [-130.0, 20.0, -60.0, 55.0]     # CONUS (west, south, east, north)
-    # REMOTE: prep materializes real local zarr; compute never touches AWS.
+      dates: ["2026-05-01", "2026-05-02", "2026-05-03", "2026-05-04",
+              "2026-05-05", "2026-05-06", "2026-05-07"]
+      # box order: [latmin, lonmin, latmax, lonmax] — Northeast US.
+      box: [39.0, -78.0, 43.0, -70.0]
+      variables: ["temperature", "dew_point_temperature", "wind_speed", "wind_direction"]
+      layout: parquet     # compact per-station-year files (~MB vs tens of MB psv)
+    # REMOTE: prep materializes real local zarr; compute never touches S3.
 
 prep:
   store_dir: ./zarr_stores
-  summary_file: prep_summary_era5.json
+  summary_file: prep_summary_ghcnh.json
 
 pairing:
-  pair_gcafs_era5:
+  pair_gcafs_ghcnh:
     source: "gcafs_met"
-    target: "era5_obs"
-    method: "bilinear"       # model 1-deg -> ERA5 0.25-deg reference grid
+    target: "ghcnh_obs"
+    method: "bilinear"
+    kwargs:
+      time_tolerance: "90min"
 
 statistics:
   temp_stats:
-    input: "pair_gcafs_era5"
-    metrics: ["rmse", "mb", "mae", "r2"]
+    input: "pair_gcafs_ghcnh"
+    metrics: ["rmse", "mb", "mae", "r2", "ioa_m"]
     kwargs:
-      obs_var: "temperature_2m"
+      obs_var: "temperature"
       mod_var: "TMP"
-      savename: "gcafs_era5_temp_stats.md"
+      savename: "gcafs_ghcnh_temp_stats.md"
   dewpoint_stats:
-    input: "pair_gcafs_era5"
-    metrics: ["rmse", "mb", "mae", "r2"]
+    input: "pair_gcafs_ghcnh"
+    metrics: ["rmse", "mb", "mae", "r2", "ioa_m"]
     kwargs:
-      obs_var: "dewpoint_temperature_2m"
+      obs_var: "dew_point_temperature"
       mod_var: "DPT"
-      savename: "gcafs_era5_dewpoint_stats.md"
-  uwind_stats:
-    input: "pair_gcafs_era5"
-    metrics: ["rmse", "mb", "mae", "r2"]
+      savename: "gcafs_ghcnh_dewpoint_stats.md"
+  wind_stats:
+    input: "pair_gcafs_ghcnh"
+    metrics: ["rmse", "mb", "mae", "r2", "ioa_m"]
     kwargs:
-      obs_var: "u_wind_10m"
-      mod_var: "UGRD"
-      savename: "gcafs_era5_uwind_stats.md"
-  vwind_stats:
-    input: "pair_gcafs_era5"
-    metrics: ["rmse", "mb", "mae", "r2"]
-    kwargs:
-      obs_var: "v_wind_10m"
-      mod_var: "VGRD"
-      savename: "gcafs_era5_vwind_stats.md"
-  pressure_stats:
-    input: "pair_gcafs_era5"
-    metrics: ["rmse", "mb", "mae", "r2"]
-    kwargs:
-      obs_var: "surface_pressure"
-      mod_var: "PRES"
-      savename: "gcafs_era5_pressure_stats.md"
+      obs_var: "wind_speed"
+      mod_var: "WSPD_10maboveground"
+      savename: "gcafs_ghcnh_wind_stats.md"
 
 plots:
   temp_spatial:
-    input: "pair_gcafs_era5"
-    type: "spatial_bias"
+    input: "pair_gcafs_ghcnh"
+    type: "spatial_bias_scatter"
     kwargs:
-      savename: "gcafs_era5_temp_spatial.png"
-      title: "GCAFS vs ERA5 2m Temperature Bias"
-      col1: "temperature_2m"
+      savename: "gcafs_ghcnh_temp_spatial.png"
+      title: "GCAFS vs GHCNh 2m Temperature Bias"
+      col1: "temperature"
       col2: "TMP"
       cbar_kwargs:
         label: "T Bias (Model - Obs, K)"
       lon_coord: "longitude"
       lat_coord: "latitude"
+  wind_scatter:
+    input: "pair_gcafs_ghcnh"
+    type: "scatter"
+    kwargs:
+      var1: "wind_speed"
+      var2: "WSPD_10maboveground"
+      savename: "gcafs_ghcnh_wind_scatter.png"
+      title: "GCAFS vs GHCNh 10m Wind Speed"
+      alpha: 0.5

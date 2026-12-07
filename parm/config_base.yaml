@@ -1,7 +1,7 @@
 app:
   account: epic
-  exp_case_name: test_gefs_mdt
-  forecast_type: gefs
+  exp_case_name: test_mdt_gcafs
+  forecast_type: gcafs
   platform: gaea-c6
   run_type: ctest
   truth_grid_model: HRRR
@@ -9,7 +9,7 @@ app:
   truth_prcp_model: STAGEIV
   workflow_manager: None
 nco_vars:
-  COMINgefs: '{{ HOMEufsvrf }}/fix/data_{{ app.platform }}/ctest/gefs/forecast'
+  COMINgcafs: '{{ HOMEufsvrf }}/fix/data_{{ app.platform }}/ctest/gcafs/forecast'
   envir: test
   KEEPDATA: 'YES'
   model_ver: v0.0.1
@@ -21,10 +21,9 @@ config_common:
   - nco_vars
 task_list:
   - vx_grid2grid
-  - vx_grid2obs
   - postwxvx_grid
-  - postwxvx_obs
-  - mdt_aod
+  - mdt_prep
+  - mdt_analysis
 tasks:
   vx_grid2grid:
     groups:
@@ -37,17 +36,6 @@ tasks:
       nprocs: 1
       walltime: "00:10:00"
     external_data: true
-  vx_grid2obs:
-    groups:
-      - common
-      - var_common
-      - vx_common
-      - vx_grid2obs
-    hpc:
-      memory_per_node: null
-      nprocs: 1
-      walltime: "00:15:00"
-    external_data: true
   postwxvx_grid:
     groups:
       - common
@@ -58,28 +46,27 @@ tasks:
       nprocs: 1
       walltime: "00:05:00"
     external_data: false
-  postwxvx_obs:
+  mdt_prep:
     groups:
-      - common
-      - var_common
-      - postwxvx_obs
-    hpc:
-      memory_per_node: null
-      nprocs: 1
-      walltime: "00:05:00"
-    external_data: false
-  mdt_aod:
-    groups:
-      data: [gcafs_met, era5_obs]
+      data: [gcafs_met, ghcn_obs]
       prep: [store_dir, summary_file]
-      pairing: [pair_gcafs_era5]
-      statistics: [temp_stats,dewpoint_stats,uwind_stats,vwind_stats,pressure_stats]
-      plots: [temp_spatial]
     hpc:
       memory_per_node: null
       nprocs: 1
       walltime: "00:30:00"
     external_data: true
+  mdt_analysis:
+    groups:
+      data: [gcafs_met, ghcn_obs]
+      prep: [store_dir, summary_file]
+      pairing: [pair_gcafs_ghcnh]
+      statistics: [temp_stats, dewpoint_stats, wind_stats]
+      plots: [temp_spatial, wind_scatter]
+    hpc:
+      memory_per_node: null
+      nprocs: 1
+      walltime: "00:30:00"
+    external_data: false
 common:
   cycles:
     start: '2016-10-05T12:00:00'
@@ -169,24 +156,7 @@ vx_grid2grid:
   paths:
     grids:
       truth: '{{ meta.workdir }}/grids/truth'
-vx_grid2obs:
-  leadtimes:
-    start: '6:00:00'
-    step: '6:00:00'
-    stop: '12'
-  truth:
-    name: '{{ app.truth_obs_model }}'
-    type: point
-    url: '{{ truth_data.truth_obs_urls[app.truth_obs_model] }}'
-  regrid:
-    method: BILIN
-    to: G104
-  paths:
-    obs: '{{ meta.workdir }}/obs'
 postwxvx_grid:
   work_path: '{{ DATA }}'
   stat_prefix: 'grid_stat_{{ app.exp_case_name }}'
-postwxvx_obs:
-  work_path: '{{ DATA }}'
-  stat_prefix: 'point_stat_{{ app.exp_case_name }}'
 
