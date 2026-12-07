@@ -37,13 +37,13 @@ cpreq "${exp_case_path}/configs/${config_fn}" ${DATA}/.
 mdt validate ${config_fn}
 
 # Run MDT.
-export pgm="mdt run"
+export pgm="mdt prep"
 
 . prep_step
 time ${pgm} ${config_fn}
 export err=$?; err_chk
 if [[ $err != 0 ]]; then
-  err_exit "MDT: AOD failed"
+  err_exit "MDT: Data Preparation Stage failed"
 fi
 
 # Copy result files/directories to COMOUT.
