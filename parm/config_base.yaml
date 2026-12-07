@@ -48,7 +48,7 @@ tasks:
     external_data: false
   mdt_prep:
     groups:
-      data: [gcafs_met, ghcn_obs]
+      data: [gcafs_met, ghcnh_obs]
       prep: [store_dir, summary_file]
     hpc:
       memory_per_node: null
@@ -57,7 +57,7 @@ tasks:
     external_data: true
   mdt_analysis:
     groups:
-      data: [gcafs_met, ghcn_obs]
+      data: [gcafs_met, ghcnh_obs]
       prep: [store_dir, summary_file]
       pairing: [pair_gcafs_ghcnh]
       statistics: [temp_stats, dewpoint_stats, wind_stats]
