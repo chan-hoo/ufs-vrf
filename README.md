@@ -60,6 +60,10 @@ cloud/S3 and VirtualiZarr/Icechunk reader dependencies.
 Its environment is separate from the existing wxvx and plotting
 environments. The Conda YAML follows upstream's `environment.yml`, retaining
 the local `esmpy` and `grib2io` dependencies and `nodefaults` channel policy.
+It requires Python 3.12+ for inline GRIB2 references; MDT's lockfile selects
+Icechunk 2.4.1+ for the reader authorization and VirtualiZarr writer APIs.
+Bokeh is constrained below 3.10 to keep dashboard shutdown compatible with
+the locked Distributed version.
 It provides C/C++/Fortran compilers, MPICH, and PROJ for native dependencies.
 Rebuild existing MDT environments to apply these YAML changes. If building
 `axis-regrid` fails with `Could NOT find MPI`, deactivate the environment and run
@@ -69,6 +73,8 @@ For source-only updates, run `./build_ufsvrf.sh mdt --refresh`; this does not
 reapply the Conda YAML or install newly added build prerequisites.
 Use the same refresh command to add the reader dependencies to an existing MDT
 environment, then restart any running Dask workers before rerunning MDT.
+Python 3.12+ environments need only `--refresh` to apply the updated Icechunk
+lock. Existing Python 3.11 environments need `--rebuild` to upgrade Python.
 
 ## 2. Activate the wxvx Environment
 

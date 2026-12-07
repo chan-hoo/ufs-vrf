@@ -94,6 +94,13 @@ environment and run `./build_ufsvrf.sh mdt --rebuild` from `sorc`; this recreate
 only MDT and removes packages added to that environment. `--refresh` does not
 reapply the YAML or upgrade Python.
 
+GRIB2 virtual ingestion requires Python 3.12+ and MDT's updated lockfile with
+Icechunk 2.4.1+. If MDT already uses Python 3.12 or newer, run
+`./build_ufsvrf.sh mdt --refresh` to update Icechunk. Rebuild only if Python
+is still 3.11, and restart Dask workers after either update.
+The updated lockfile also keeps Bokeh below 3.10 for compatibility with the
+locked Distributed dashboard shutdown API.
+
 ## 3. Configuration
 
 The configuration YAML files and setup script are located in the `parm` directory:
