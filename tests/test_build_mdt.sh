@@ -72,6 +72,10 @@ export UV_PROJECT_ENVIRONMENT="/unrelated/project"
 
 cd "$root"
 bash "$repo_root/sorc/build_ufsvrf.sh" mdt --refresh
-rm "$env_dir/bin/python" "$env_dir/bin/mdt"
+[[ -x "$root/activate_mdt.sh" ]]
+[[ ! -e "$root/activate_wxvx.sh" && ! -e "$root/activate_plot.sh" ]]
+rm "$env_dir/bin/python" "$env_dir/bin/mdt" "$root/activate_mdt.sh"
 rmdir "$env_dir/bin" "$env_dir"
 bash "$repo_root/sorc/build_ufsvrf.sh" mdt
+[[ -x "$root/activate_mdt.sh" ]]
+[[ ! -e "$root/activate_wxvx.sh" && ! -e "$root/activate_plot.sh" ]]

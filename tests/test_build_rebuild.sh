@@ -81,6 +81,9 @@ cd "$root"
 bash "$repo_root/sorc/build_ufsvrf.sh" --rebuild </dev/null > "$test_dir/output"
 for env in wxvx plot mdt; do
     grep -Fq "env create --prefix $root/conda/envs/$env" "$log"
+    [[ -x "$root/activate_${env}.sh" ]]
+    bash -n "$root/activate_${env}.sh"
+    grep -Fxq "  source ./activate_${env}.sh" "$test_dir/output"
 done
 if grep -Fq "env remove" "$log"; then
     echo "Removed an environment during a fresh install" >&2
@@ -124,10 +127,23 @@ for env in wxvx plot mdt; do
     grep -Fq "No answer received" "$test_dir/error"
     [[ ! -s "$log" ]]
 
+    for other in wxvx plot mdt; do
+        if [[ "$other" != "$env" ]]; then
+            printf '# Preserve %s activation\n' "$other" > "$root/activate_${other}.sh"
+        fi
+    done
     printf 'Y\n' | bash "$repo_root/sorc/build_ufsvrf.sh" "$env" > "$test_dir/output"
+    grep -Fxq "  source ./activate_${env}.sh" "$test_dir/output"
     grep -Fxq "env remove --yes --prefix $root/conda/envs/$env" "$log"
     grep -Fq "env create --prefix $root/conda/envs/$env" "$log"
     for other in wxvx plot mdt; do
+        if [[ "$other" != "$env" ]]; then
+            grep -Fxq "# Preserve $other activation" "$root/activate_${other}.sh"
+            if grep -Fxq "  source ./activate_${other}.sh" "$test_dir/output"; then
+                echo "Advertised an unselected activation script for $other" >&2
+                exit 1
+            fi
+        fi
         if [[ "$other" != "$env" ]] && grep -Eq "env (remove|create).*envs/$other" "$log"; then
             echo "Changed unselected environment $other" >&2
             exit 1

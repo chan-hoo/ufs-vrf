@@ -67,11 +67,13 @@ cd "$root"
 # Existing and newly created plot environments both install and verify the source.
 for state in existing new; do
     if [[ "$state" == new ]]; then
-        rm "$env_dir/bin/python" "$env_dir/bin/eagle-tools"
+        rm "$env_dir/bin/python" "$env_dir/bin/eagle-tools" "$root/activate_plot.sh"
         rmdir "$env_dir/bin" "$env_dir"
     fi
     : > "$log"
     bash "$repo_root/sorc/build_ufsvrf.sh" plot --refresh
+    [[ -x "$root/activate_plot.sh" ]]
+    [[ ! -e "$root/activate_wxvx.sh" && ! -e "$root/activate_mdt.sh" ]]
     grep -Fxq "run --prefix $env_dir python -m pip install $root/eagle-tools" "$log"
     grep -Fxq "run --prefix $env_dir python -m pip install --no-deps --force-reinstall $root/eagle-tools" "$log"
     grep -Fxq "run --prefix $env_dir eagle-tools --help" "$log"

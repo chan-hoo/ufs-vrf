@@ -401,7 +401,10 @@ done
 # Create activation scripts
 # ==============================================================
 
-cat > "$INSTALL_ROOT/activate_wxvx.sh" <<EOF
+for ENV_NAME in "${ENVIRONMENTS[@]}"; do
+    case "$ENV_NAME" in
+        wxvx)
+            cat > "$INSTALL_ROOT/activate_wxvx.sh" <<EOF
 #!/usr/bin/env bash
 
 # Activate the locally installed wxvx environment.
@@ -425,8 +428,9 @@ conda activate "\$_WXVX_ENV"
 
 conda list | grep -E 'wxvx|metplus|uwtools|eagle-tools'
 EOF
-
-cat > "$INSTALL_ROOT/activate_plot.sh" <<EOF
+            ;;
+        plot)
+            cat > "$INSTALL_ROOT/activate_plot.sh" <<EOF
 #!/usr/bin/env bash
 
 # Activate the locally installed plot environment.
@@ -450,8 +454,9 @@ conda activate "\$_PLOT_ENV"
 
 conda list | grep -E 'cartopy|matplotlib|numpy|pandas|uwtools|eagle-tools'
 EOF
-
-cat > "$INSTALL_ROOT/activate_mdt.sh" <<EOF
+            ;;
+        mdt)
+            cat > "$INSTALL_ROOT/activate_mdt.sh" <<EOF
 #!/usr/bin/env bash
 
 # Activate the locally installed MDT environment.
@@ -475,10 +480,10 @@ conda activate "\$_MDT_ENV"
 
 mdt --version
 EOF
-
-chmod +x "$INSTALL_ROOT/activate_wxvx.sh"
-chmod +x "$INSTALL_ROOT/activate_plot.sh"
-chmod +x "$INSTALL_ROOT/activate_mdt.sh"
+            ;;
+    esac
+    chmod +x "$INSTALL_ROOT/activate_${ENV_NAME}.sh"
+done
 
 echo
 echo "=============================================================="
@@ -486,13 +491,13 @@ echo "Build process completed successfully."
 echo "=============================================================="
 
 echo "Miniforge:          $INSTALLDIR"
-echo "wxvx environment:   $WXVX_ENV"
-echo "plot environment:   $PLOT_ENV"
-echo "MDT environment:    $MDT_ENV"
+for ENV_NAME in "${ENVIRONMENTS[@]}"; do
+    printf '%-20s%s\n' "$ENV_NAME environment:" "$CONDA_ENVS_PATH/$ENV_NAME"
+done
 echo "Package cache:      $CONDA_PKGS_DIRS"
 echo "Conda config:       $CONDARC"
 echo
 echo "Activation scripts:"
-echo "  source ./activate_wxvx.sh"
-echo "  source ./activate_plot.sh"
-echo "  source ./activate_mdt.sh"
+for ENV_NAME in "${ENVIRONMENTS[@]}"; do
+    echo "  source ./activate_${ENV_NAME}.sh"
+done

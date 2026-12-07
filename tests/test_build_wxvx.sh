@@ -90,16 +90,20 @@ cd "$root"
 
 # An existing environment must be updated, not skipped.
 bash "$repo_root/sorc/build_ufsvrf.sh" wxvx --refresh
+[[ -x "$root/activate_wxvx.sh" ]]
+[[ ! -e "$root/activate_plot.sh" && ! -e "$root/activate_mdt.sh" ]]
 grep -Fq "conda-build --version" "$log"
 grep -Fq "file://$root/conda/wxvx-channel::wxvx=0.8.1=py_0" "$log"
 grep -Fq "run --prefix $env_dir python -m pip install --no-deps --force-reinstall $root/eagle-tools" "$log"
 [[ -x "$env_dir/bin/wxvx" ]]
 
 # A new environment also receives the locally built package.
-rm "$env_dir/bin/python" "$env_dir/bin/wxvx" "$env_dir/bin/eagle-tools"
+rm "$env_dir/bin/python" "$env_dir/bin/wxvx" "$env_dir/bin/eagle-tools" "$root/activate_wxvx.sh"
 rmdir "$env_dir/bin" "$env_dir"
 : > "$log"
 bash "$repo_root/sorc/build_ufsvrf.sh" wxvx
+[[ -x "$root/activate_wxvx.sh" ]]
+[[ ! -e "$root/activate_plot.sh" && ! -e "$root/activate_mdt.sh" ]]
 grep -Fq "env create --prefix $env_dir" "$log"
 grep -Fq "file://$root/conda/wxvx-channel::wxvx=0.8.1=py_0" "$log"
 grep -Fq "run --prefix $env_dir python -m pip install $root/eagle-tools" "$log"

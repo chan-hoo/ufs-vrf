@@ -37,6 +37,8 @@ cd ufs-vrf/sorc
 
 By default, the script builds the `wxvx`, `plot`, and `mdt` environments. To
 build only one environment, pass `wxvx`, `plot`, or `mdt` as an argument.
+Activation scripts are generated only for the selected environments; existing
+scripts for unselected environments are left unchanged.
 
 The script asks before removing and rebuilding any selected existing
 environments, including when one is named. Answer `N` to cancel. To rebuild without prompting, run
