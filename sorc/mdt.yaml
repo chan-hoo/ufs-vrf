@@ -2,10 +2,23 @@ channels:
   - nodefaults
   - conda-forge
 dependencies:
-  - python 3.11
+  - python>=3.11
+  - pip
   - esmpy
   - grib2io
   - uv
   - c-compiler
   - cxx-compiler
+  - fortran-compiler
   - mpich
+  - proj
+  - networkx
+  - pyyaml
+  - prefect>=3.0.0
+  - prefect-dask
+  - dask
+  - dask-jobqueue
+  - xarray
+  - pandas
+  - numpy
+  - scipy

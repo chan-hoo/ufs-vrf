@@ -31,7 +31,7 @@ cat > "$bin/uv" <<'EOF'
 #!/usr/bin/env bash
 set -euo pipefail
 [[ "$UV_PROJECT_ENVIRONMENT" == "$EXPECTED_MDT_ENV" ]]
-if [[ "$*" != "sync --active --frozen --extra prefect --extra dask --extra examples --inexact" ]]; then
+if [[ "$*" != "sync --active --frozen --extra prefect --extra examples --inexact" ]]; then
     echo "Unexpected uv command: $*" >&2
     exit 1
 fi

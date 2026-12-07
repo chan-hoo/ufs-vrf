@@ -80,13 +80,19 @@ mdt --help
 ```
 
 MDT is installed from the pinned `sorc/mdt` submodule using its committed
-`uv.lock` with the `prefect`, `dask`, and `examples` extras, including MONETIO's
-cloud/S3 and VirtualiZarr/Icechunk reader dependencies.
+`uv.lock` with the upstream-recommended `prefect` and `examples` extras,
+including Dask and MONETIO's cloud/S3 and VirtualiZarr/Icechunk reader dependencies.
 Its environment is separate from the existing wxvx and plotting
 environments. If an earlier MDT installation failed, rerun
 `./build_ufsvrf.sh mdt --refresh` from `sorc` to synchronize the existing environment.
 This also adds the reader dependencies to an existing installation. Restart any
 running Dask workers after refreshing before rerunning MDT.
+
+The Conda YAML follows upstream's `environment.yml` and retains local `esmpy`
+and `grib2io` dependencies. To apply YAML changes, deactivate the MDT
+environment and run `./build_ufsvrf.sh mdt --rebuild` from `sorc`; this recreates
+only MDT and removes packages added to that environment. `--refresh` does not
+reapply the YAML or upgrade Python.
 
 ## 3. Configuration
 
