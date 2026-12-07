@@ -80,9 +80,13 @@ mdt --help
 ```
 
 MDT is installed from the pinned `sorc/mdt` submodule using its committed
-`uv.lock`. Its environment is separate from the existing wxvx and plotting
+`uv.lock` with the `prefect`, `dask`, and `examples` extras, including MONETIO's
+cloud/S3 and VirtualiZarr/Icechunk reader dependencies.
+Its environment is separate from the existing wxvx and plotting
 environments. If an earlier MDT installation failed, rerun
 `./build_ufsvrf.sh mdt --refresh` from `sorc` to synchronize the existing environment.
+This also adds the reader dependencies to an existing installation. Restart any
+running Dask workers after refreshing before rerunning MDT.
 
 ## 3. Configuration
 

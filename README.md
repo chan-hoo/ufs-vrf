@@ -54,7 +54,9 @@ into both the wxvx and plot environments. Rerun `./build_ufsvrf.sh wxvx --refres
 and `./build_ufsvrf.sh plot --refresh` after updating it to refresh both installations.
 
 MDT is installed from the pinned `sorc/mdt` submodule using its committed
-`uv.lock`. Its environment is separate from the existing wxvx and plotting
+`uv.lock` with the `prefect`, `dask`, and `examples` extras. The `examples` extra
+includes MONETIO's cloud/S3 and VirtualiZarr/Icechunk reader dependencies.
+Its environment is separate from the existing wxvx and plotting
 environments. The Conda environment provides C/C++ compilers and MPICH for
 building the `axis-regrid` dependency. If an existing MDT environment fails to
 build it with `Could NOT find MPI`, deactivate the environment and run
@@ -62,6 +64,8 @@ build it with `Could NOT find MPI`, deactivate the environment and run
 This recreates only the MDT environment and removes packages added to it.
 For source-only updates, run `./build_ufsvrf.sh mdt --refresh`; this does not
 reapply the Conda YAML or install newly added build prerequisites.
+Use the same refresh command to add the reader dependencies to an existing MDT
+environment, then restart any running Dask workers before rerunning MDT.
 
 ## 2. Activate the wxvx Environment
 

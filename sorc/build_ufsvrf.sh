@@ -259,7 +259,7 @@ sync_mdt() {
         source "$INSTALLDIR/etc/profile.d/conda.sh"
         conda activate "$MDT_ENV"
         cd "$INSTALL_ROOT/mdt"
-        UV_PROJECT_ENVIRONMENT="$MDT_ENV" uv sync --active --frozen --extra prefect --extra dask --inexact
+        UV_PROJECT_ENVIRONMENT="$MDT_ENV" uv sync --active --frozen --extra prefect --extra dask --extra examples --inexact
     )
 }
 
