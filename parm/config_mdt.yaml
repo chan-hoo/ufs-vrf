@@ -8,7 +8,7 @@ data:
     kwargs:
       # Same field set/store as gcafs_era5_surface_gaea.yaml (shared cache).
       files:
-        - /gpfs/f6/bil-fire3/world-shared/Barry.Baker/gcafs/gcafs.2026050[1-7]/12/products/atmos/grib2/1p00/gcafs.t12z.flux.1p00.f0[012]*.grib2
+        - '{{ COMINgcafs }}/gcafs.2026050[1-7]/{{ hh }}/products/atmos/grib2/1p00/gcafs.t{{ hh }}z.flux.1p00.f0[012]*.grib2'
       filters:
         shortName: ["TMP", "DPT", "UGRD", "VGRD", "PRES"]
         typeOfFirstFixedSurface: [103, 105, 1]

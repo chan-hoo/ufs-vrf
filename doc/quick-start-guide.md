@@ -129,6 +129,11 @@ to lists of entry names. Setup writes the selected entries, retaining their
 sections, to `configs/config_<task>.yaml`. Other tasks continue to use a list
 of base configuration groups.
 
+MDT templates can reference resolved `nco_vars` directly, such as
+`{{ COMINgcafs }}`, along with `{{ HOMEufsvrf }}` and `{{ app.platform }}`.
+For MDT tasks containing a `data` section, `{{ hh }}` is the two-digit hour
+from `common.cycles.start`.
+
 Setup also writes the selected platform's `run_cmd` to `config_common.yaml`.
 For `mdt_analysis`, it writes `nprocs_mdt_analysis` from that task's
 `hpc.nprocs` (default: 1), which is also used to size the job allocation. Specify

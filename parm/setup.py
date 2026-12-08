@@ -1279,6 +1279,7 @@ class ConfigGenerator:
                     }
 
                 resolution_context: dict[str, Any] = {
+                    **self.config["nco_vars"],
                     "HOMEufsvrf": str(self.repo_dir),
                     "app": self.config["app"],
                 }

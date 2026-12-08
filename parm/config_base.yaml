@@ -69,9 +69,9 @@ tasks:
     external_data: false
 common:
   cycles:
-    start: '2016-10-05T12:00:00'
+    start: '2026-05-01T12:00:00'
     step: 1
-    stop: '2016-10-07T12:00:00'
+    stop: '2026-05-07T12:00:00'
 var_common:
   variables:
     t2m:

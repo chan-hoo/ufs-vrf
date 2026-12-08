@@ -70,6 +70,33 @@ class MDTSetupTests(unittest.TestCase):
             generator.generate()
         return generator
 
+    def test_mdt_paths_resolve_nco_variables_and_cycle_hour(self):
+        for start, hour in (
+            ("2026-05-01T00:00:00", "00"),
+            ("2026-05-01T06:00:00", "06"),
+            (datetime(2026, 5, 1, 12), "12"),
+        ):
+            with self.subTest(start=start):
+                base = deepcopy(self.base)
+                base["task_list"] = ["mdt_prep", "mdt_analysis"]
+                base["common"]["cycles"]["start"] = start
+                base["nco_vars"]["COMINgcafs"] = (
+                    "{{ HOMEufsvrf }}/forecast data/{{ app.platform }}"
+                )
+                self.generate(base)
+                expected = (
+                    f"{ROOT}/forecast data/{base['app']['platform']}"
+                    f"/gcafs.2026050[1-7]/{hour}/products/atmos/grib2/1p00"
+                    f"/gcafs.t{hour}z.flux.1p00.f0[012]*.grib2"
+                )
+                for task in base["task_list"]:
+                    output = yaml.safe_load(
+                        (self.directory / f"config_{task}.yaml").read_text()
+                    )
+                    self.assertEqual(
+                        output["data"]["gcafs_met"]["kwargs"]["files"], [expected],
+                    )
+
     def test_common_contains_selected_launcher_and_analysis_processes(self):
         base = deepcopy(self.base)
         base["task_list"] = ["mdt_analysis"]
