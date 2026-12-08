@@ -80,6 +80,7 @@ plots:
       states:
         edgecolor: "gray"
         linewidth: 0.5
+        linestyle: ":"
       col1: "temperature"
       col2: "TMP"
       cbar_kwargs:
