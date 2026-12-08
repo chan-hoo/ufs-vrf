@@ -129,6 +129,12 @@ to lists of entry names. Setup writes the selected entries, retaining their
 sections, to `configs/config_<task>.yaml`. Other tasks continue to use a list
 of base configuration groups.
 
+Setup also writes the selected platform's `run_cmd` to `config_common.yaml`.
+For `mdt_analysis`, it writes `nprocs_mdt_analysis` from that task's
+`hpc.nprocs` (default: 1), which is also used to size the job allocation. Specify
+launcher commands and options as whitespace-separated words, without shell
+quoting or substitutions.
+
 Run the setup script to generate the experimental-case configuration and supporting directories:
 
 ```bash

@@ -12,6 +12,13 @@ config_common="${exp_case_path}/configs/config_common.yaml"
 platform=$(read_yaml "${config_common}" "platform")
 run_type=$(read_yaml "${config_common}" "run_type")
 forecast_type=$(read_yaml "${config_common}" "forecast_type")
+run_cmd=$(read_yaml "${config_common}" "run_cmd")
+nprocs_mdt_analysis=$(read_yaml "${config_common}" "nprocs_mdt_analysis")
+read -r -a run_cmd_args <<< "${run_cmd}"
+if [[ ${#run_cmd_args[@]} -eq 0 ]] || [[ ! "${nprocs_mdt_analysis}" =~ ^[1-9][0-9]*$ ]]; then
+  echo "Error: invalid run_cmd or nprocs_mdt_analysis in ${config_common}" >&2
+  exit 1
+fi
 
 # Copy zarr dataset.
 if [[ "${run_type}" == "ctest" ]]; then
@@ -32,7 +39,7 @@ mdt validate ${config_fn}
 export pgm="mdt.allocation"
 
 . prep_step
-${run_cmd} -n ${nprocs_mdt_analysis} ${pgm} ${config_fn}
+"${run_cmd_args[@]}" -n "${nprocs_mdt_analysis}" "${pgm}" "${config_fn}"
 export err=$?; err_chk
 if [[ $err != 0 ]]; then
   err_exit "MDT: Data Analysis Stage failed"

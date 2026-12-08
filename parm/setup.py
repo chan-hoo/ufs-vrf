@@ -501,12 +501,25 @@ class ConfigGenerator:
         # Add task metadata to config_common.yaml.
         # -------------------------------------------------------------
         if task_name == "common":
+            run_cmd = self.platform_params.get("run_cmd")
+            if not isinstance(run_cmd, str) or not run_cmd.strip() or "\n" in run_cmd:
+                raise ValueError("Platform 'run_cmd' must be a non-empty single-line string.")
+            task_config["run_cmd"] = run_cmd
+
             # Add external_data flags for selected tasks.
             for name in self.validate_task_list():
                 definition = self.config["tasks"][name]
                 task_config[f"external_data_{name}"] = definition.get(
                     "external_data", False
                 )
+                if name == "mdt_analysis":
+                    hpc = definition.get("hpc", {})
+                    if not isinstance(hpc, dict):
+                        raise ValueError("Task 'mdt_analysis': 'hpc' must be a dictionary.")
+                    nprocs = int(hpc.get("nprocs", 1))
+                    if nprocs < 1:
+                        raise ValueError("Task 'mdt_analysis': 'nprocs' must be positive.")
+                    task_config["nprocs_mdt_analysis"] = nprocs
     
         # -------------------------------------------------------------
         # Generate transformed parameters for special tasks.

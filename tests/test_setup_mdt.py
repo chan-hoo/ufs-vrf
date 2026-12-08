@@ -1,4 +1,7 @@
 import importlib.util
+import os
+import subprocess
+import sys
 import tempfile
 import unittest
 from copy import deepcopy
@@ -53,6 +56,9 @@ class MDTSetupTests(unittest.TestCase):
         generator = setup.ConfigGenerator(config_path)
         with (ROOT / "parm" / "config_platform.yaml").open() as stream:
             generator.platform_config = yaml.safe_load(stream)
+        generator.platform_params = generator.platform_config["platforms"][
+            base["app"]["platform"].strip().lower()
+        ]
         if script_dir is not None:
             generator.script_dir = script_dir
         with (
@@ -63,6 +69,95 @@ class MDTSetupTests(unittest.TestCase):
         ):
             generator.generate()
         return generator
+
+    def test_common_contains_selected_launcher_and_analysis_processes(self):
+        base = deepcopy(self.base)
+        base["task_list"] = ["mdt_analysis"]
+        base["app"]["platform"] = "ursa"
+        base["tasks"]["mdt_analysis"]["hpc"]["nprocs"] = 7
+        self.generate(base)
+        common = yaml.safe_load((self.directory / "config_common.yaml").read_text())
+        self.assertEqual(common["run_cmd"], "srun --label --distribution=block:block")
+        self.assertEqual(common["nprocs_mdt_analysis"], 7)
+
+        del base["tasks"]["mdt_analysis"]["hpc"]["nprocs"]
+        self.generate(base)
+        common = yaml.safe_load((self.directory / "config_common.yaml").read_text())
+        self.assertEqual(common["nprocs_mdt_analysis"], 1)
+
+        base["tasks"]["mdt_analysis"]["hpc"]["nprocs"] = 0
+        with self.assertRaisesRegex(ValueError, "nprocs.*positive"):
+            self.generate(base)
+
+    def test_platform_loader_selects_launcher(self):
+        config_path = self.directory / "base.yaml"
+        config_path.write_text(yaml.safe_dump(self.base))
+        generator = setup.ConfigGenerator(config_path)
+        generator.load_config()
+        generator.load_config_platform()
+        common = generator.build_task_config("common", ["config_common"])
+        self.assertEqual(common["run_cmd"], "srun")
+        self.assertEqual(common["nprocs_mdt_analysis"], 1)
+
+    def test_analysis_uses_common_launcher_and_processes(self):
+        base = deepcopy(self.base)
+        base["task_list"] = ["mdt_analysis"]
+        base["app"]["platform"] = "ursa"
+        base["tasks"]["mdt_analysis"]["hpc"]["nprocs"] = 7
+        self.generate(base)
+
+        case = self.directory / "case"
+        (case / "configs").mkdir(parents=True)
+        for name in ("config_common.yaml", "config_mdt_analysis.yaml"):
+            (case / "configs" / name).write_text((self.directory / name).read_text())
+        bindir = self.directory / "bin"
+        bindir.mkdir()
+        for name, body in {
+            "mdt": "exit 0",
+            "cpreq": 'cp "$@"',
+            "srun": 'printf "%s\\n" "$@" > "$LAUNCH_ARGS"',
+            "err_chk": "exit 0",
+            "prep_step": ":",
+        }.items():
+            path = bindir / name
+            path.write_text(f"#!/usr/bin/env bash\n{body}\n")
+            path.chmod(0o755)
+        env = {
+            **os.environ,
+            "PATH": f"{bindir}:{Path(sys.executable).parent}:{os.environ['PATH']}",
+            "USHufsvrf": str(ROOT / "ush"),
+            "exp_case_path": str(case),
+            "DATA": str(self.directory),
+            "LAUNCH_ARGS": str(self.directory / "launch_args"),
+        }
+        # macOS may not permit raising the stack limit to unlimited.
+        command = [
+            "bash", "-c", 'ulimit() { :; }; export -f ulimit; exec bash "$1"',
+            "--", str(ROOT / "scripts" / "exufsvrf_mdt_analysis.sh"),
+        ]
+        result = subprocess.run(
+            command, cwd=self.directory, env=env, capture_output=True, text=True,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(
+            (self.directory / "launch_args").read_text().splitlines(),
+            ["--label", "--distribution=block:block", "-n", "7",
+             "mdt.allocation", "config_mdt_analysis.yaml"],
+        )
+
+        common_path = case / "configs" / "config_common.yaml"
+        common = yaml.safe_load(common_path.read_text())
+        (self.directory / "launch_args").unlink()
+        for field, value in (("nprocs_mdt_analysis", 0), ("run_cmd", "   ")):
+            with self.subTest(field=field):
+                invalid = {**common, field: value}
+                common_path.write_text(yaml.safe_dump(invalid))
+                result = subprocess.run(
+                    command, cwd=self.directory, env=env, capture_output=True, text=True,
+                )
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn("invalid run_cmd or nprocs_mdt_analysis", result.stderr)
+                self.assertFalse((self.directory / "launch_args").exists())
 
     def test_common_leadtimes_are_rejected(self):
         base = deepcopy(self.base)
