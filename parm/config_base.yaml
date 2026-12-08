@@ -64,7 +64,7 @@ tasks:
       plots: [temp_spatial, wind_scatter]
     hpc:
       memory_per_node: null
-      nprocs: 1
+      nprocs: 4
       walltime: "00:30:00"
     external_data: false
 common:
