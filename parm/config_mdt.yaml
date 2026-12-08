@@ -76,6 +76,7 @@ plots:
     kwargs:
       savename: "gcafs_ghcnh_temp_spatial.png"
       title: "GCAFS vs GHCNh 2m Temperature Bias"
+      resolution: "10m"
       col1: "temperature"
       col2: "TMP"
       cbar_kwargs:

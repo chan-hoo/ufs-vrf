@@ -150,6 +150,9 @@ MDT analysis exports `CARTOPY_DATA_DIR` pointing to
 shared Natural Earth files. This directory must exist and contain the features
 and resolutions requested by the plots in Cartopy's standard directory layout.
 Missing features can still trigger Cartopy downloads.
+Set a spatial plot's `kwargs.resolution` in `config_mdt.yaml` to `"110m"`,
+`"50m"`, or `"10m"` to choose the Natural Earth scale. The sample
+`temp_spatial` plot uses `"10m"`; its matching shapefiles must be staged.
 
 Run the setup script to generate the experimental-case configuration and supporting directories:
 
