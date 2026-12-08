@@ -153,6 +153,9 @@ Missing features can still trigger Cartopy downloads.
 Set a spatial plot's `kwargs.resolution` in `config_mdt.yaml` to `"110m"`,
 `"50m"`, or `"10m"` to choose the Natural Earth scale. The sample
 `temp_spatial` plot uses `"10m"`; its matching shapefiles must be staged.
+State borders use the `admin_1_states_provinces_lines` dataset to avoid
+redrawing coastal edges. Stage that dataset at the selected resolution too;
+the existing `states` color and line-width settings still apply.
 
 Run the setup script to generate the experimental-case configuration and supporting directories:
 
