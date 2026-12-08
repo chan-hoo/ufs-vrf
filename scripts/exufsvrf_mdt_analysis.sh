@@ -54,5 +54,6 @@ if [[ $err != 0 ]]; then
 fi
 
 # Copy result files/directories to COMOUT.
-#cp -rp ${DATA}/zarr_stores ${COMOUT}/.
+cpreq "${DATA}"/*.md "${COMOUT}/."
+cpreq "${DATA}"/*.png "${COMOUT}/."
 
