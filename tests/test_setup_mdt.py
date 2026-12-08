@@ -117,8 +117,12 @@ class MDTSetupTests(unittest.TestCase):
         for name, body in {
             "mdt": "exit 0",
             "cpreq": 'cp "$@"',
-            "srun": 'printf "%s\\n" "$@" > "$LAUNCH_ARGS"',
+            "srun": (
+                'printf "%s\\n" "$@" > "$LAUNCH_ARGS"\n'
+                'printf "%s\\n" "$CARTOPY_DATA_DIR" > "$CARTOPY_PATH"'
+            ),
             "err_chk": "exit 0",
+            "err_exit": 'echo "$@" >&2; exit 1',
             "prep_step": ":",
         }.items():
             path = bindir / name
@@ -133,7 +137,16 @@ class MDTSetupTests(unittest.TestCase):
             "LAUNCH_ARGS": str(self.directory / "launch_args"),
             "CONDA_PREFIX": str(self.directory / "mdt environment"),
             "COMIN": str(self.directory / "com in"),
+            "FIXufsvrf": str(self.directory / "fix"),
+            "CARTOPY_PATH": str(self.directory / "cartopy_path"),
         }
+        natural_earth = self.directory / "fix" / "data_ursa" / "NaturalEarth"
+        natural_earth.mkdir(parents=True)
+        prestaged = (
+            self.directory / "fix" / "data_ursa" / "ctest"
+            / base["app"]["forecast_type"] / "mdt_zarr" / "zarr_stores"
+        )
+        prestaged.mkdir(parents=True)
         common_path = case / "configs" / "config_common.yaml"
         common = yaml.safe_load(common_path.read_text())
         common["run_type"] = "production"
@@ -153,12 +166,15 @@ class MDTSetupTests(unittest.TestCase):
              str(self.directory / "mdt environment" / "bin" / "python"),
              "-m", "mdt.allocation", "config_mdt_analysis.yaml"],
         )
+        self.assertEqual(
+            (self.directory / "cartopy_path").read_text().strip(), str(natural_earth),
+        )
 
         (self.directory / "launch_args").unlink()
         for field, value, error in (
-            ("nprocs_mdt_analysis", 0, "invalid run_cmd or nprocs_mdt_analysis"),
-            ("run_cmd", "   ", "invalid run_cmd or nprocs_mdt_analysis"),
-            ("task_mdt_prep", "invalid", "invalid task_mdt_prep"),
+            ("nprocs_mdt_analysis", 0, "Invalid run_cmd or nprocs_mdt_analysis"),
+            ("run_cmd", "   ", "Invalid run_cmd or nprocs_mdt_analysis"),
+            ("task_mdt_prep", "invalid", "Invalid task_mdt_prep"),
         ):
             with self.subTest(field=field):
                 invalid = {**common, field: value}
@@ -189,6 +205,14 @@ class MDTSetupTests(unittest.TestCase):
         self.assertEqual(
             (self.directory / "zarr_stores" / "store").read_text(), "prepared data",
         )
+        (self.directory / "launch_args").unlink()
+        natural_earth.rmdir()
+        result = subprocess.run(
+            command, cwd=self.directory, env=env, capture_output=True, text=True,
+        )
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("Natural Earth directory not found", result.stderr)
+        self.assertFalse((self.directory / "launch_args").exists())
 
     def test_common_leadtimes_are_rejected(self):
         base = deepcopy(self.base)

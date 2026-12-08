@@ -37,6 +37,12 @@ cpreq "${exp_case_path}/configs/${config_fn}" ${DATA}/.
 # Validate configuration.
 mdt validate ${config_fn}
 
+# Use the shared Natural Earth files on every plotting worker.
+export CARTOPY_DATA_DIR="${FIXufsvrf}/data_${platform}/NaturalEarth"
+if [[ ! -d "${CARTOPY_DATA_DIR}" ]]; then
+  err_exit "Natural Earth directory not found: ${CARTOPY_DATA_DIR}"
+fi
+
 # Run MDT.
 export pgm="${CONDA_PREFIX}/bin/python"
 
