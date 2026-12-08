@@ -65,7 +65,7 @@ tasks:
     hpc:
       memory_per_node: null
       nprocs: 4
-      walltime: "00:30:00"
+      walltime: "00:45:00"
     external_data: false
 common:
   cycles:
