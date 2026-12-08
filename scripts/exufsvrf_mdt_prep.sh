@@ -47,7 +47,5 @@ if [[ $err != 0 ]]; then
 fi
 
 # Copy result files/directories to COMOUT.
-#cp -rp ${DATA}/plots ${COMOUT}/grid2grid_plots
-#cp -rp ${DATA}/stats grid2grid_stats
-#find grid2grid_stats -type f ! \( -name "*.stat" -o -name "*_pairs.nc" -o -name "*.txt" \) -delete
-#cp -rp grid2grid_stats ${COMOUT}/
+cp -rp ${DATA}/zarr_stores ${COMOUT}/.
+

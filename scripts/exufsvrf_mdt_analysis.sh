@@ -1,0 +1,43 @@
+#!/usr/bin/env bash
+
+set -xue
+
+ulimit -s unlimited; ulimit -a;
+
+# Load the shared YAML utility.
+source "${USHufsvrf}/yaml_utils.sh"
+config_common="${exp_case_path}/configs/config_common.yaml"
+
+# Read common configuration values.
+platform=$(read_yaml "${config_common}" "platform")
+run_type=$(read_yaml "${config_common}" "run_type")
+forecast_type=$(read_yaml "${config_common}" "forecast_type")
+
+# Copy zarr dataset.
+if [[ "${run_type}" == "ctest" ]]; then
+#  cp -rp "${FIXufsvrf}/data_${platform}/ctest/${forecast_type}/mdt_zarr/zarr_stores" ${DATA}/.
+  echo "test"
+else
+  cp -rp "${COMIN}/zarr_stores" ${DATA}/.
+fi
+
+# Copy configuration file to temporary working directory.
+config_fn="config_mdt_analysis.yaml"
+cpreq "${exp_case_path}/configs/${config_fn}" ${DATA}/.
+
+# Validate configuration.
+mdt validate ${config_fn}
+
+# Run MDT.
+export pgm="mdt.allocation"
+
+. prep_step
+${run_cmd} -n ${nprocs_mdt_analysis} ${pgm} ${config_fn}
+export err=$?; err_chk
+if [[ $err != 0 ]]; then
+  err_exit "MDT: Data Analysis Stage failed"
+fi
+
+# Copy result files/directories to COMOUT.
+#cp -rp ${DATA}/zarr_stores ${COMOUT}/.
+
