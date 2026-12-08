@@ -129,6 +129,7 @@ class MDTSetupTests(unittest.TestCase):
             "exp_case_path": str(case),
             "DATA": str(self.directory),
             "LAUNCH_ARGS": str(self.directory / "launch_args"),
+            "CONDA_PREFIX": str(self.directory / "mdt environment"),
         }
         # macOS may not permit raising the stack limit to unlimited.
         command = [
@@ -142,7 +143,8 @@ class MDTSetupTests(unittest.TestCase):
         self.assertEqual(
             (self.directory / "launch_args").read_text().splitlines(),
             ["--label", "--distribution=block:block", "-n", "7",
-             "mdt.allocation", "config_mdt_analysis.yaml"],
+             str(self.directory / "mdt environment" / "bin" / "python"),
+             "-m", "mdt.allocation", "config_mdt_analysis.yaml"],
         )
 
         common_path = case / "configs" / "config_common.yaml"

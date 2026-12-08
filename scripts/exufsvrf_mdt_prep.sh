@@ -37,10 +37,10 @@ cpreq "${exp_case_path}/configs/${config_fn}" ${DATA}/.
 mdt validate ${config_fn}
 
 # Run MDT.
-export pgm="mdt prep"
+export pgm="mdt"
 
 . prep_step
-time ${pgm} ${config_fn}
+time "${pgm}" prep "${config_fn}"
 export err=$?; err_chk
 if [[ $err != 0 ]]; then
   err_exit "MDT: Data Preparation Stage failed"

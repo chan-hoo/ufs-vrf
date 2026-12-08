@@ -36,10 +36,10 @@ cpreq "${exp_case_path}/configs/${config_fn}" ${DATA}/.
 mdt validate ${config_fn}
 
 # Run MDT.
-export pgm="mdt.allocation"
+export pgm="${CONDA_PREFIX}/bin/python"
 
 . prep_step
-"${run_cmd_args[@]}" -n "${nprocs_mdt_analysis}" "${pgm}" "${config_fn}"
+"${run_cmd_args[@]}" -n "${nprocs_mdt_analysis}" "${pgm}" -m mdt.allocation "${config_fn}"
 export err=$?; err_chk
 if [[ $err != 0 ]]; then
   err_exit "MDT: Data Analysis Stage failed"
