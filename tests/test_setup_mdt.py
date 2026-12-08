@@ -79,6 +79,7 @@ class MDTSetupTests(unittest.TestCase):
         common = yaml.safe_load((self.directory / "config_common.yaml").read_text())
         self.assertEqual(common["run_cmd"], "srun --label --distribution=block:block")
         self.assertEqual(common["nprocs_mdt_analysis"], 7)
+        self.assertIs(common["task_mdt_prep"], False)
 
         del base["tasks"]["mdt_analysis"]["hpc"]["nprocs"]
         self.generate(base)
@@ -98,6 +99,7 @@ class MDTSetupTests(unittest.TestCase):
         common = generator.build_task_config("common", ["config_common"])
         self.assertEqual(common["run_cmd"], "srun")
         self.assertEqual(common["nprocs_mdt_analysis"], 1)
+        self.assertIs(common["task_mdt_prep"], True)
 
     def test_analysis_uses_common_launcher_and_processes(self):
         base = deepcopy(self.base)
@@ -130,7 +132,12 @@ class MDTSetupTests(unittest.TestCase):
             "DATA": str(self.directory),
             "LAUNCH_ARGS": str(self.directory / "launch_args"),
             "CONDA_PREFIX": str(self.directory / "mdt environment"),
+            "COMIN": str(self.directory / "com in"),
         }
+        common_path = case / "configs" / "config_common.yaml"
+        common = yaml.safe_load(common_path.read_text())
+        common["run_type"] = "production"
+        common_path.write_text(yaml.safe_dump(common))
         # macOS may not permit raising the stack limit to unlimited.
         command = [
             "bash", "-c", 'ulimit() { :; }; export -f ulimit; exec bash "$1"',
@@ -147,10 +154,12 @@ class MDTSetupTests(unittest.TestCase):
              "-m", "mdt.allocation", "config_mdt_analysis.yaml"],
         )
 
-        common_path = case / "configs" / "config_common.yaml"
-        common = yaml.safe_load(common_path.read_text())
         (self.directory / "launch_args").unlink()
-        for field, value in (("nprocs_mdt_analysis", 0), ("run_cmd", "   ")):
+        for field, value, error in (
+            ("nprocs_mdt_analysis", 0, "invalid run_cmd or nprocs_mdt_analysis"),
+            ("run_cmd", "   ", "invalid run_cmd or nprocs_mdt_analysis"),
+            ("task_mdt_prep", "invalid", "invalid task_mdt_prep"),
+        ):
             with self.subTest(field=field):
                 invalid = {**common, field: value}
                 common_path.write_text(yaml.safe_dump(invalid))
@@ -158,8 +167,28 @@ class MDTSetupTests(unittest.TestCase):
                     command, cwd=self.directory, env=env, capture_output=True, text=True,
                 )
                 self.assertNotEqual(result.returncode, 0)
-                self.assertIn("invalid run_cmd or nprocs_mdt_analysis", result.stderr)
+                self.assertIn(error, result.stderr)
                 self.assertFalse((self.directory / "launch_args").exists())
+
+        common_path.write_text(yaml.safe_dump({
+            **common, "task_mdt_prep": True, "run_type": "ctest",
+        }))
+        result = subprocess.run(
+            command, cwd=self.directory, env=env, capture_output=True, text=True,
+        )
+        self.assertNotEqual(result.returncode, 0)
+        self.assertFalse((self.directory / "launch_args").exists())
+
+        source = self.directory / "com in" / "zarr_stores"
+        source.mkdir(parents=True)
+        (source / "store").write_text("prepared data")
+        result = subprocess.run(
+            command, cwd=self.directory, env=env, capture_output=True, text=True,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(
+            (self.directory / "zarr_stores" / "store").read_text(), "prepared data",
+        )
 
     def test_common_leadtimes_are_rejected(self):
         base = deepcopy(self.base)

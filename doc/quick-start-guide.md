@@ -135,6 +135,11 @@ For `mdt_analysis`, it writes `nprocs_mdt_analysis` from that task's
 launcher commands and options as whitespace-separated words, without shell
 quoting or substitutions.
 
+Setup sets `task_mdt_prep` in `config_common.yaml` according to whether
+`mdt_prep` is selected in `task_list`. Analysis copies prep output from
+`COMIN/zarr_stores` when it is selected; the alternative prestaged-data branch
+is currently a placeholder.
+
 Run the setup script to generate the experimental-case configuration and supporting directories:
 
 ```bash

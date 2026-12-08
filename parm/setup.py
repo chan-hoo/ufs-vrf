@@ -506,8 +506,10 @@ class ConfigGenerator:
                 raise ValueError("Platform 'run_cmd' must be a non-empty single-line string.")
             task_config["run_cmd"] = run_cmd
 
-            # Add external_data flags for selected tasks.
-            for name in self.validate_task_list():
+            # Add selected task metadata.
+            task_list = self.validate_task_list()
+            task_config["task_mdt_prep"] = "mdt_prep" in task_list
+            for name in task_list:
                 definition = self.config["tasks"][name]
                 task_config[f"external_data_{name}"] = definition.get(
                     "external_data", False
