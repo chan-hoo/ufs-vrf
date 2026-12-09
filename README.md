@@ -59,31 +59,21 @@ MDT is installed from the pinned `sorc/mdt` submodule using its committed
 `uv.lock` with the `prefect` and `examples` extras, matching upstream's
 installation instructions. The `examples` extra includes Dask and MONETIO's
 cloud/S3 and VirtualiZarr/Icechunk reader dependencies.
-Its environment is separate from the existing wxvx and plotting
-environments. The Conda YAML follows upstream's `environment.yml`, retaining
-the local `esmpy` and `grib2io` dependencies and `nodefaults` channel policy.
-It requires Python 3.12+ for inline GRIB2 references; MDT's lockfile selects
-Icechunk 2.4.1+ for the reader authorization and VirtualiZarr writer APIs.
-Bokeh is constrained below 3.10 to keep dashboard shutdown compatible with
-the locked Distributed version.
-It provides C/C++/Fortran compilers, MPICH, and PROJ for native dependencies.
-Rebuild existing MDT environments to apply these YAML changes. If building
-`axis-regrid` fails with `Could NOT find MPI`, deactivate the environment and run
-`./build_ufsvrf.sh mdt --rebuild` from `sorc` to install these prerequisites.
-This recreates only the MDT environment and removes packages added to it.
 For source-only updates, run `./build_ufsvrf.sh mdt --refresh`; this does not
 reapply the Conda YAML or install newly added build prerequisites.
-Use the same refresh command to add the reader dependencies to an existing MDT
-environment, then restart any running Dask workers before rerunning MDT.
-Python 3.12+ environments need only `--refresh` to apply the updated Icechunk
-lock. Existing Python 3.11 environments need `--rebuild` to upgrade Python.
 
-## 2. Activate the wxvx Environment
+## 2. Activate Conda Environment
 
-After installation, activate the environment by sourcing the activation script:
+After installation, activate the environment by sourcing the activation script to run the setup script:
 
 ```bash
 source activate_wxvx.sh
+```
+
+or
+
+```bash
+source activate_mdt.sh
 ```
 
 ## 3. Configuration
