@@ -97,6 +97,43 @@ class MDTSetupTests(unittest.TestCase):
                         output["data"]["gcafs_met"]["kwargs"]["files"], [expected],
                     )
 
+    def test_mdt_options_dates_follow_cycles(self):
+        for start, stop, step, expected in (
+            ("2026-05-01T12:00:00", "2026-05-07T12:00:00", 1,
+             [f"2026-05-0{day}" for day in range(1, 8)]),
+            (datetime(2026, 5, 1, 12), datetime(2026, 5, 6, 12), 2,
+             ["2026-05-01", "2026-05-03", "2026-05-05"]),
+            ("2026-05-01T12:00:00", "2026-05-01T12:00:00", 0,
+             ["2026-05-01"]),
+        ):
+            with self.subTest(start=start, stop=stop, step=step):
+                base = deepcopy(self.base)
+                base["task_list"] = ["mdt_prep", "mdt_analysis"]
+                base["common"]["cycles"] = {"start": start, "stop": stop, "step": step}
+                self.generate(base)
+                for task in base["task_list"]:
+                    output = yaml.safe_load(
+                        (self.directory / f"config_{task}.yaml").read_text()
+                    )
+                    self.assertEqual(output["data"]["ghcnh_obs"]["options"]["dates"], expected)
+
+    def test_mdt_options_dates_reject_invalid_cycles(self):
+        for cycles, error in (
+            ({"start": "2026-05-01", "step": 1}, "common.cycles.stop"),
+            ({"start": "2026-05-02", "stop": "2026-05-01", "step": 1},
+             "common.cycles.stop"),
+            ({"start": "2026-05-01", "stop": "2026-05-02", "step": -1},
+             "common.cycles.step"),
+            ({"start": "2026-05-01", "stop": "2026-05-02", "step": True},
+             "common.cycles.step"),
+        ):
+            with self.subTest(cycles=cycles):
+                base = deepcopy(self.base)
+                base["task_list"] = ["mdt_prep"]
+                base["common"]["cycles"] = cycles
+                with self.assertRaisesRegex((ValueError, TypeError), error):
+                    self.generate(base)
+
     def test_common_contains_selected_launcher_and_analysis_processes(self):
         base = deepcopy(self.base)
         base["task_list"] = ["mdt_analysis"]

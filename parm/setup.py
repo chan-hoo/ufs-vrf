@@ -43,7 +43,7 @@ import shutil
 from pathlib import Path
 from typing import Any
 from copy import deepcopy
-from datetime import datetime
+from datetime import datetime, timedelta
 from jinja2 import Environment, FileSystemLoader, StrictUndefined, meta
 
 import yaml
@@ -86,6 +86,30 @@ def format_iso_datetime(value: Any) -> str:
         return value.isoformat(timespec="seconds")
 
     return str(value)
+
+
+def mdt_cycle_dates(cycles: dict) -> list[str]:
+    """Return cycle dates using the same day-step convention as ecFlow."""
+    start = cycles.get("start")
+    stop = cycles.get("stop")
+    if start is None or stop is None:
+        raise ValueError("Both common.cycles.start and common.cycles.stop are required for MDT dates.")
+
+    start_date = datetime.fromisoformat(str(start)).date()
+    stop_date = datetime.fromisoformat(str(stop)).date()
+    if stop_date < start_date:
+        raise ValueError("common.cycles.stop must not precede common.cycles.start.")
+
+    step = cycles.get("step", 0)
+    if isinstance(step, bool) or not isinstance(step, int):
+        raise TypeError("common.cycles.step must be an integer number of days.")
+    if step < 0:
+        raise ValueError("common.cycles.step cannot be negative.")
+    step = max(step, 1)
+    return [
+        (start_date + timedelta(days=offset)).isoformat()
+        for offset in range(0, (stop_date - start_date).days + 1, step)
+    ]
 
 
 def leadtime_to_freq(step: Any) -> Any:
@@ -1289,6 +1313,18 @@ class ConfigGenerator:
                     cycles = self.config.get("common", {}).get("cycles", {})
                     start_date_str = cycles.get("start")
                     stop_date_str = cycles.get("stop")
+
+                    date_options = [
+                        item["options"]
+                        for item in task_config["data"].values()
+                        if isinstance(item, dict)
+                        and isinstance(item.get("options"), dict)
+                        and "dates" in item["options"]
+                    ]
+                    if date_options:
+                        dates = mdt_cycle_dates(cycles)
+                        for options in date_options:
+                            options["dates"] = dates.copy()
                     
                     if start_date_str:
                         # Parse to datetime and format as YYYY-MM-DD

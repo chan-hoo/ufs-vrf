@@ -1,6 +1,5 @@
-# NOTE: Date fields (dates, start_date, end_date) are automatically
-# populated from common/cycles in config_base.yaml by setup.py.
-# Users should not modify these date values.
+# NOTE: setup.py populates options.dates and kwargs date fields from
+# common/cycles in config_base.yaml. The cycle step is in days; 0 means 1.
 
 data:
   gcafs_met:
@@ -26,8 +25,7 @@ data:
     type: "ghcnh"
     family: ghcnh
     options:
-      dates: ["2026-05-01", "2026-05-02", "2026-05-03", "2026-05-04",
-              "2026-05-05", "2026-05-06", "2026-05-07"]
+      dates: []  # Filled by setup.py.
       # box order: [latmin, lonmin, latmax, lonmax] — Northeast US.
       box: [39.0, -78.0, 43.0, -70.0]
       variables: ["temperature", "dew_point_temperature", "wind_speed", "wind_direction"]
