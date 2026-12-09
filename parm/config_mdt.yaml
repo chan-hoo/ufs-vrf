@@ -6,7 +6,6 @@ data:
   gcafs_met:
     type: "gefs"
     kwargs:
-      # Same field set/store as gcafs_era5_surface_gaea.yaml (shared cache).
       files:
         - '{{ COMINgcafs }}/gcafs.{{ yyyymmdd }}/{{ hh }}/products/atmos/grib2/1p00/gcafs.t{{ hh }}z.flux.1p00.f0[012]*.grib2'
       filters:
