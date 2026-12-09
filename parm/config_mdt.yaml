@@ -1,5 +1,6 @@
 # NOTE: setup.py populates options.dates and kwargs date fields from
-# common/cycles in config_base.yaml. The cycle step is in days; 0 means 1.
+# common/cycles in config_base.yaml. File paths using {{ yyyymmdd }} are
+# expanded into cycle-date globs. The cycle step is in days; 0 means 1.
 
 data:
   gcafs_met:
@@ -7,7 +8,7 @@ data:
     kwargs:
       # Same field set/store as gcafs_era5_surface_gaea.yaml (shared cache).
       files:
-        - '{{ COMINgcafs }}/gcafs.2026050[1-7]/{{ hh }}/products/atmos/grib2/1p00/gcafs.t{{ hh }}z.flux.1p00.f0[012]*.grib2'
+        - '{{ COMINgcafs }}/gcafs.{{ yyyymmdd }}/{{ hh }}/products/atmos/grib2/1p00/gcafs.t{{ hh }}z.flux.1p00.f0[012]*.grib2'
       filters:
         shortName: ["TMP", "DPT", "UGRD", "VGRD", "PRES"]
         typeOfFirstFixedSurface: [103, 105, 1]

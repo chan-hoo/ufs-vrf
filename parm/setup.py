@@ -112,6 +112,42 @@ def mdt_cycle_dates(cycles: dict) -> list[str]:
     ]
 
 
+def expand_mdt_file_dates(files: Any, cycles: dict) -> Any:
+    """Expand cycle-date placeholders in MDT file patterns."""
+    placeholder = re.compile(r"{{\s*yyyymmdd\s*}}")
+    patterns = [files] if isinstance(files, str) else files
+    if not isinstance(patterns, list) or not any(
+        isinstance(pattern, str) and placeholder.search(pattern)
+        for pattern in patterns
+    ):
+        return files
+
+    dates = [value.replace("-", "") for value in mdt_cycle_dates(cycles)]
+    groups: dict[str, list[str]] = {}
+    for value in dates:
+        groups.setdefault(value[:-1], []).append(value[-1])
+
+    date_patterns = []
+    for prefix, digits in groups.items():
+        if len(digits) == 1:
+            suffix = digits[0]
+        elif len(digits) > 2 and int(digits[-1]) - int(digits[0]) + 1 == len(digits):
+            suffix = f"[{digits[0]}-{digits[-1]}]"
+        else:
+            suffix = f"[{''.join(digits)}]"
+        date_patterns.append(prefix + suffix)
+
+    expanded = []
+    for pattern in patterns:
+        if not isinstance(pattern, str) or not placeholder.search(pattern):
+            expanded.append(pattern)
+            continue
+        # Repeated placeholders must refer to the same date, not independent globs.
+        replacements = dates if len(placeholder.findall(pattern)) > 1 else date_patterns
+        expanded.extend(placeholder.sub(value, pattern) for value in replacements)
+    return expanded
+
+
 def leadtime_to_freq(step: Any) -> Any:
     """Convert lead-time steps to the hour format expected by freq."""
     if isinstance(step, str) and ":" in step:
@@ -1325,6 +1361,12 @@ class ConfigGenerator:
                         dates = mdt_cycle_dates(cycles)
                         for options in date_options:
                             options["dates"] = dates.copy()
+
+                    for item in task_config["data"].values():
+                        if isinstance(item, dict) and isinstance(item.get("kwargs"), dict):
+                            kwargs = item["kwargs"]
+                            if "files" in kwargs:
+                                kwargs["files"] = expand_mdt_file_dates(kwargs["files"], cycles)
                     
                     if start_date_str:
                         # Parse to datetime and format as YYYY-MM-DD

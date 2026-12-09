@@ -5,7 +5,8 @@ import sys
 import tempfile
 import unittest
 from copy import deepcopy
-from datetime import datetime
+from datetime import date, datetime, timedelta
+from fnmatch import fnmatchcase
 from pathlib import Path
 from unittest.mock import patch
 
@@ -116,6 +117,75 @@ class MDTSetupTests(unittest.TestCase):
                         (self.directory / f"config_{task}.yaml").read_text()
                     )
                     self.assertEqual(output["data"]["ghcnh_obs"]["options"]["dates"], expected)
+
+    def test_mdt_file_patterns_follow_cycles(self):
+        cases = (
+            ("2026-10-15", "2026-10-31", 1,
+             ["2026101[5-9]", "2026102[0-9]", "2026103[01]"]),
+            ("2026-05-28", "2026-06-03", 2,
+             ["20260528", "20260530", "2026060[13]"]),
+            ("2026-12-31", "2027-01-01", 1, ["20261231", "20270101"]),
+        )
+        for start, stop, step, patterns in cases:
+            with self.subTest(start=start, stop=stop, step=step):
+                base = deepcopy(self.base)
+                base["task_list"] = ["mdt_prep", "mdt_analysis"]
+                base["common"]["cycles"] = {
+                    "start": f"{start}T12:00:00",
+                    "stop": f"{stop}T12:00:00",
+                    "step": step,
+                }
+                self.generate(base)
+                for task in base["task_list"]:
+                    output = yaml.safe_load(
+                        (self.directory / f"config_{task}.yaml").read_text()
+                    )
+                    files = output["data"]["gcafs_met"]["kwargs"]["files"]
+                    self.assertEqual(
+                        files,
+                        [
+                            f"{ROOT}/fix/data_{base['app']['platform']}/ctest/gcafs/forecast"
+                            f"/gcafs.{pattern}/12/products/atmos/grib2/1p00"
+                            f"/gcafs.t12z.flux.1p00.f0[012]*.grib2"
+                            for pattern in patterns
+                        ],
+                    )
+                    first = date.fromisoformat(start)
+                    last = date.fromisoformat(stop)
+                    generated_patterns = [
+                        path.split("/gcafs.", 1)[1].split("/", 1)[0] for path in files
+                    ]
+                    for offset in range(-2, (last - first).days + 3):
+                        day = first + timedelta(days=offset)
+                        actual = any(fnmatchcase(day.strftime("%Y%m%d"), p) for p in generated_patterns)
+                        self.assertEqual(actual, 0 <= offset <= (last - first).days and offset % step == 0)
+
+    def test_mdt_file_templates_preserve_other_patterns(self):
+        mdt = deepcopy(self.mdt)
+        mdt["data"]["gcafs_met"]["kwargs"]["files"] = [
+            "static/*.grib2",
+            "archive/{{ yyyymmdd }}/copy.{{yyyymmdd}}/*.grib2",
+        ]
+        (self.directory / "config_mdt.yaml").write_text(yaml.safe_dump(mdt))
+        base = deepcopy(self.base)
+        base["task_list"] = ["mdt_prep"]
+        base["tasks"]["mdt_prep"]["groups"] = {"data": ["gcafs_met"]}
+        base["common"]["cycles"] = {
+            "start": "2026-05-01T12:00:00",
+            "stop": "2026-05-02T12:00:00",
+            "step": 1,
+        }
+        self.generate(base, script_dir=self.directory)
+        output = yaml.safe_load((self.directory / "config_mdt_prep.yaml").read_text())
+        self.assertEqual(output["data"]["gcafs_met"]["kwargs"]["files"], [
+            "static/*.grib2",
+            "archive/20260501/copy.20260501/*.grib2",
+            "archive/20260502/copy.20260502/*.grib2",
+        ])
+
+        del base["common"]["cycles"]["stop"]
+        with self.assertRaisesRegex(ValueError, "common.cycles.stop"):
+            self.generate(base, script_dir=self.directory)
 
     def test_mdt_options_dates_reject_invalid_cycles(self):
         for cycles, error in (
