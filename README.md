@@ -61,9 +61,13 @@ installation instructions. The `examples` extra includes Dask and MONETIO's
 cloud/S3 and VirtualiZarr/Icechunk reader dependencies.
 For source-only updates, run `./build_ufsvrf.sh mdt --refresh`; this does not
 reapply the Conda YAML or install newly added build prerequisites.
-On Derecho, MDT synchronization purges modules in a subshell and uses the
-MDT Conda environment's compilers and MPI wrapper to avoid toolchain conflicts.
-Other build steps and the calling shell retain their module environment.
+On Derecho, builds including MDT must run in a PBS compute job, for example
+`qinteractive -A <project_code> -l walltime=00:30:00`. MDT synchronization
+purges modules in a subshell, uses the MDT Conda compilers and MPI wrapper,
+and limits CMake builds to four parallel jobs by default. Set
+`CMAKE_BUILD_PARALLEL_LEVEL` to a positive integer to override the limit,
+without exceeding the job's allocated resources. Other build steps and the
+calling shell retain their module environment.
 
 ## 2. Activate Conda Environment
 

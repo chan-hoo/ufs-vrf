@@ -89,9 +89,13 @@ environments. If an earlier MDT installation failed, rerun
 `./build_ufsvrf.sh mdt --refresh` from `sorc` to synchronize the existing environment.
 This also adds the reader dependencies to an existing installation. Restart any
 running Dask workers after refreshing before rerunning MDT.
-On Derecho, MDT synchronization purges modules in a subshell and uses the
-MDT Conda environment's compilers and MPI wrapper to avoid toolchain conflicts.
-Other build steps and the calling shell retain their module environment.
+On Derecho, builds including MDT must run in a PBS compute job, for example
+`qinteractive -A <project_code> -l walltime=00:30:00`. MDT synchronization
+purges modules in a subshell, uses the MDT Conda compilers and MPI wrapper,
+and limits CMake builds to four parallel jobs by default. Set
+`CMAKE_BUILD_PARALLEL_LEVEL` to a positive integer to override the limit,
+without exceeding the job's allocated resources. Other build steps and the
+calling shell retain their module environment.
 
 The Conda YAML follows upstream's `environment.yml` and retains local `esmpy`
 and `grib2io` dependencies. To apply YAML changes, deactivate the MDT

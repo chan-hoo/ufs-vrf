@@ -94,6 +94,22 @@ case "$SELECTION" in
         ;;
 esac
 
+DERECHO_MDT_BUILD=false
+if [[ " ${ENVIRONMENTS[*]} " == *" mdt "* ]] &&
+    [[ "${NCAR_HOST:-}" == "derecho" || "${HOSTNAME:-}" == derecho* ]]; then
+    DERECHO_MDT_BUILD=true
+    if [[ -z "${PBS_JOBID:-}" ]]; then
+        echo "Error: Build MDT on a Derecho compute node, not a login node." >&2
+        echo "Start an interactive job with: qinteractive -A <project_code> -l walltime=00:30:00" >&2
+        exit 1
+    fi
+    MDT_BUILD_PARALLEL_LEVEL="${CMAKE_BUILD_PARALLEL_LEVEL:-4}"
+    if [[ ! "$MDT_BUILD_PARALLEL_LEVEL" =~ ^[1-9][0-9]*$ ]]; then
+        echo "Error: CMAKE_BUILD_PARALLEL_LEVEL must be a positive integer." >&2
+        exit 1
+    fi
+fi
+
 if [[ " ${ENVIRONMENTS[*]} " == *" wxvx "* ]] &&
     [[ ! -f "$INSTALL_ROOT/wxvx/recipe/meta.yaml" || ! -f "$INSTALL_ROOT/wxvx/src/wxvx/resources/info.json" ]]; then
     echo "Error: wxvx submodule is not initialized in $INSTALL_ROOT/wxvx." >&2
@@ -256,9 +272,7 @@ conda info
 
 sync_mdt() {
     (
-        local use_conda_toolchain=false
-        if [[ "${NCAR_HOST:-}" == "derecho" || "${HOSTNAME:-}" == derecho* ]]; then
-            use_conda_toolchain=true
+        if [[ "$DERECHO_MDT_BUILD" == true ]]; then
             if ! command -v module >/dev/null 2>&1; then
                 echo "Error: Derecho MDT builds require the module command to purge conflicting modules." >&2
                 exit 1
@@ -270,7 +284,7 @@ sync_mdt() {
         source "$INSTALLDIR/etc/profile.d/conda.sh"
         conda activate "$MDT_ENV"
 
-        if [[ "$use_conda_toolchain" == true ]]; then
+        if [[ "$DERECHO_MDT_BUILD" == true ]]; then
             export CC="$MDT_ENV/bin/x86_64-conda-linux-gnu-cc"
             export CXX="$MDT_ENV/bin/x86_64-conda-linux-gnu-c++"
             export FC="$MDT_ENV/bin/x86_64-conda-linux-gnu-gfortran"
@@ -284,6 +298,7 @@ sync_mdt() {
                 fi
             done
             export CMAKE_ARGS="-DMPI_CXX_COMPILER=$mpi_cxx"
+            export CMAKE_BUILD_PARALLEL_LEVEL="$MDT_BUILD_PARALLEL_LEVEL"
         fi
 
         cd "$INSTALL_ROOT/mdt"
