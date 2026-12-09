@@ -256,8 +256,36 @@ conda info
 
 sync_mdt() {
     (
+        local use_conda_toolchain=false
+        if [[ "${NCAR_HOST:-}" == "derecho" || "${HOSTNAME:-}" == derecho* ]]; then
+            use_conda_toolchain=true
+            if ! command -v module >/dev/null 2>&1; then
+                echo "Error: Derecho MDT builds require the module command to purge conflicting modules." >&2
+                exit 1
+            fi
+            module purge
+            unset CC CXX FC CMAKE_ARGS CMAKE_PREFIX_PATH
+        fi
+
         source "$INSTALLDIR/etc/profile.d/conda.sh"
         conda activate "$MDT_ENV"
+
+        if [[ "$use_conda_toolchain" == true ]]; then
+            export CC="$MDT_ENV/bin/x86_64-conda-linux-gnu-cc"
+            export CXX="$MDT_ENV/bin/x86_64-conda-linux-gnu-c++"
+            export FC="$MDT_ENV/bin/x86_64-conda-linux-gnu-gfortran"
+            local mpi_cxx="$MDT_ENV/bin/mpicxx"
+            local tool
+            for tool in "$CC" "$CXX" "$FC" "$mpi_cxx"; do
+                if [[ ! -x "$tool" ]]; then
+                    echo "Error: MDT Conda build tool not found or not executable: $tool" >&2
+                    echo "Recreate the MDT environment from sorc/mdt.yaml to install build prerequisites." >&2
+                    exit 1
+                fi
+            done
+            export CMAKE_ARGS="-DMPI_CXX_COMPILER=$mpi_cxx"
+        fi
+
         cd "$INSTALL_ROOT/mdt"
         UV_PROJECT_ENVIRONMENT="$MDT_ENV" uv sync --active --frozen --extra prefect --extra examples --inexact
     )

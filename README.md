@@ -61,6 +61,9 @@ installation instructions. The `examples` extra includes Dask and MONETIO's
 cloud/S3 and VirtualiZarr/Icechunk reader dependencies.
 For source-only updates, run `./build_ufsvrf.sh mdt --refresh`; this does not
 reapply the Conda YAML or install newly added build prerequisites.
+On Derecho, MDT synchronization purges modules in a subshell and uses the
+MDT Conda environment's compilers and MPI wrapper to avoid toolchain conflicts.
+Other build steps and the calling shell retain their module environment.
 
 ## 2. Activate Conda Environment
 
