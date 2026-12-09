@@ -4,9 +4,6 @@ app:
   forecast_type: gcafs
   platform: gaea-c6
   run_type: ctest
-  truth_grid_model: HRRR
-  truth_obs_model: PREPBUFR
-  truth_prcp_model: STAGEIV
   workflow_manager: None
 nco_vars:
   COMINgcafs: '{{ HOMEufsvrf }}/fix/data_{{ app.platform }}/ctest/gcafs/forecast'
@@ -20,32 +17,9 @@ config_common:
   - app
   - nco_vars
 task_list:
-  - vx_grid2grid
-  - postwxvx_grid
   - mdt_prep
   - mdt_analysis
 tasks:
-  vx_grid2grid:
-    groups:
-      - common
-      - var_common
-      - vx_common
-      - vx_grid2grid
-    hpc:
-      memory_per_node: null
-      nprocs: 1
-      walltime: "00:10:00"
-    external_data: true
-  postwxvx_grid:
-    groups:
-      - common
-      - var_common
-      - postwxvx_grid
-    hpc:
-      memory_per_node: null
-      nprocs: 1
-      walltime: "00:05:00"
-    external_data: false
   mdt_prep:
     groups:
       data: [gcafs_met, ghcnh_obs]
@@ -72,91 +46,4 @@ common:
     start: '2026-05-01T12:00:00'
     step: 1
     stop: '2026-05-07T12:00:00'
-var_common:
-  variables:
-    t2m:
-      level_type: heightAboveGround
-      levels:
-      - 2
-      name: 2t
-    gh:
-      level_type: isobaricInhPa
-      levels:
-      - 500
-      name: gh
-    sp:
-      level_type: surface
-      name: sp
-    t:
-      level_type: isobaricInhPa
-      levels:
-      - 850
-      name: t
-    u:
-      level_type: isobaricInhPa
-      levels:
-      - 250
-      name: u
-    u10:
-      level_type: heightAboveGround
-      levels:
-      - 10
-      name: 10u
-    v:
-      level_type: isobaricInhPa
-      levels:
-      - 250
-      name: v
-    v10:
-      level_type: heightAboveGround
-      levels:
-      - 10
-      name: 10v
-vx_common:
-  forecast:
-    coords:
-      latitude: latitude
-      level: level
-      longitude: longitude
-      time:
-        inittime: forecast_reference_time
-        validtime: time
-    name: '{{ app.exp_case_name }}'
-    path: '{{ meta.post_files }}/{{ prewxvx.model_type }}.{{ yyyymmdd[:4] }}-{{ yyyymmdd[4:6] }}-{{ yyyymmdd[6:8] }}T{{ hh }}.{{ "%02d" % meta.max_leadtime }}h.nc'
-    projection:
-      a: 6371229
-      b: 6371229
-      lat_0: 38.5
-      lat_1: 38.5
-      lat_2: 38.5
-      lon_0: 262.5
-      proj: lcc
-  meta:
-    workdir: '{{ DATA }}'
-    grids: '{{ meta.workdir }}/grids'
-    max_leadtime: 24
-    post_files: '{{ meta.workdir }}/post_prewxvx'
-  paths:
-    grids:
-      forecast: '{{ meta.workdir }}/grids/forecast'
-    run: '{{ meta.workdir }}'
-vx_grid2grid:
-  leadtimes:
-    start: '6:00:00'
-    step: '6:00:00'
-    stop: '24'
-  truth:
-    name: '{{ app.truth_grid_model }}'
-    type: grid
-    url: '{{ truth_data.truth_grid_urls[app.truth_grid_model] }}'
-  ncdiffs: true
-  regrid:
-    method: NEAREST
-    to: forecast
-  paths:
-    grids:
-      truth: '{{ meta.workdir }}/grids/truth'
-postwxvx_grid:
-  work_path: '{{ DATA }}'
-  stat_prefix: 'grid_stat_{{ app.exp_case_name }}'
 

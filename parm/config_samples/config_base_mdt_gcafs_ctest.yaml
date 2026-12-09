@@ -1,0 +1,49 @@
+app:
+  account: epic
+  exp_case_name: test_mdt_gcafs
+  forecast_type: gcafs
+  platform: gaea-c6
+  run_type: ctest
+  workflow_manager: ecflow
+nco_vars:
+  COMINgcafs: '{{ HOMEufsvrf }}/fix/data_{{ app.platform }}/ctest/gcafs/forecast'
+  envir: test
+  KEEPDATA: 'YES'
+  model_ver: v0.0.1
+  NET: test_net
+  OPS_PATH: '{{ HOMEufsvrf }}/parm/PTMP'
+  RUN: '{{ app.exp_case_name }}'
+config_common:
+  - app
+  - nco_vars
+task_list:
+  - mdt_prep
+  - mdt_analysis
+tasks:
+  mdt_prep:
+    groups:
+      data: [gcafs_met, ghcnh_obs]
+      prep: [store_dir, summary_file]
+    hpc:
+      memory_per_node: null
+      nprocs: 1
+      walltime: "00:30:00"
+    external_data: true
+  mdt_analysis:
+    groups:
+      data: [gcafs_met, ghcnh_obs]
+      prep: [store_dir, summary_file]
+      pairing: [pair_gcafs_ghcnh]
+      statistics: [temp_stats, dewpoint_stats, wind_stats]
+      plots: [temp_spatial, wind_scatter]
+    hpc:
+      memory_per_node: null
+      nprocs: 4
+      walltime: "00:30:00"
+    external_data: false
+common:
+  cycles:
+    start: '2026-05-01T12:00:00'
+    step: 1
+    stop: '2026-05-07T12:00:00'
+
