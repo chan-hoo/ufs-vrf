@@ -19,7 +19,7 @@ platforms:
     partition_queue_data: main
     qos: null
     qos_data: null
-    run_cmd: aprun
+    run_cmd: mpiexec
     sched: pbspro
 
   gaea-c6:
