@@ -17,6 +17,25 @@ data:
       sel:
         lead_time: [0, 3, 6, 9, 12, 15, 18, 21]
 
+  gcafs_aer:
+    type: "gefs"
+    kwargs:
+      files:
+        - /gpfs/f6/bil-fire3/world-shared/Barry.Baker/gcafs/gcafs.2026050[1-3]/12/model/atmos/master/gcafs.t12z.master.f000.grib2
+        - /gpfs/f6/bil-fire3/world-shared/Barry.Baker/gcafs/gcafs.2026050[1-3]/12/model/atmos/master/gcafs.t12z.master.f006.grib2
+      filters:
+        shortName: ["tot_pm25_param193"]
+        typeOfFirstFixedSurface: 1
+      sel:
+        lead_time: [0, 6]
+    zarr_store:
+      enabled: true
+      backend: "icechunk"
+      icechunk_url: "./zarr_stores/gcafs_verify_aer_short_icechunk"
+      max_scan_attempts: 5
+      network_timeout: 900.0
+      max_concurrent_requests: 8
+
   gcafs_met:
     type: "gefs"
     kwargs:
@@ -112,6 +131,44 @@ data:
       network_timeout: 300.0
       max_concurrent_requests: 4
 
+  # GEFS-Aerosol (REMOTE). Emits tot_pm25_param193 — the same name GCAFS uses,
+  # so the PM2.5 comparison needs no renaming either.
+  gefs_aer:
+    type: "gefs"
+    kwargs:
+      product: "aerosol"
+      hour: 12
+      dates: ["2026-05-01", "2026-05-02", "2026-05-03"]
+      lead_time: [0, 6]
+      source: aws
+      # No `filters` — see the NOTE at the top of this file.
+    zarr_store:
+      enabled: true
+      backend: "icechunk"
+      icechunk_url: "./zarr_stores/gefs_aer_verify_short_icechunk"
+      max_scan_attempts: 5
+      network_timeout: 600.0
+      max_concurrent_requests: 4
+
+  gefs_ctrl:
+    type: "gefs"
+    kwargs:
+      product: "gec00.tHHz.pgrb2s.0p25"
+      hour: 12
+      dates: ["2026-05-01", "2026-05-02", "2026-05-03"]
+      lead_time: [0, 6, 12, 18]
+      source: aws
+      filters:
+        shortName: ["TMP", "DPT", "UGRD", "VGRD", "PRES", "RH"]
+        typeOfFirstFixedSurface: [103, 105, 1]
+    zarr_store:
+      enabled: true
+      backend: "icechunk"
+      icechunk_url: "./zarr_stores/gefs_ctrl_verify_short_icechunk"
+      max_scan_attempts: 5
+      network_timeout: 600.0
+      max_concurrent_requests: 4
+
   gfs_temp:
     type: "gfs"
     kwargs:
@@ -159,7 +216,7 @@ data:
       network_timeout: 60.0
       max_concurrent_requests: 16
 
-  gfs_t10m:
+  gfs_wind10m:
     type: "gfs"
     kwargs:
       dates: "2023-08-01"
@@ -290,6 +347,26 @@ prep:
   summary_file: prep_summary_ghcnh.json
 
 pairing:
+  pair_aer_multi:
+    sources: ["gcafs_aer", "gefs_aer"]
+    target: "openaq_pm25"
+    method: "bilinear"
+    kwargs:
+      time_tolerance: "90min"
+
+  pair_gcafs_aeronet:
+    source: "gcafs_aod"
+    target: "aeronet_obs"
+    method: "bilinear"
+
+  pair_gcafs_era5:
+    source: "gcafs_met"
+    target: "era5_obs"
+    method: "bilinear"
+    mask: giorgi
+    kwargs:
+      time_tolerance: "3h"
+
   pair_gcafs_ghcnh:
     source: "gcafs_met"
     target: "ghcnh_obs"
@@ -297,10 +374,83 @@ pairing:
     kwargs:
       time_tolerance: "90min"
 
-  pair_gfs_ishlite_t10m:
-    source: "gfs_t10m"
+  pair_gcafs_ghrsst:
+    source: "gcafs_sst"
+    target: "ghrsst_obs"
+    method: "bilinear"
+
+  pair_gcafs_ish:
+    source: "gcafs_met"
+    target: "ish_obs"
+    method: "bilinear"
+    kwargs:
+      time_tolerance: "90min"
+
+  pair_gcafs_ndbc:
+    source: "gcafs_met"
+    target: "ndbc_obs"
+    method: "bilinear"
+    kwargs:
+      time_tolerance: "90min"
+
+  pair_gcafs_openaq:
+    source: "gcafs_pm25"
+    target: "openaq_pm25"
+    method: "bilinear"
+    kwargs:
+      time_tolerance: "90min"   # model 3-hourly leads vs hourly obs
+
+  pair_gcafs_surfrad:
+    source: "gcafs_sflux"
+    target: "surfrad_obs"
+    method: "bilinear"
+    kwargs:
+      time_tolerance: "90min"
+
+  pair_gefs_aeronet:
+    source: "gefs_aod"
+    target: "aeronet_obs"
+    method: "nearest"
+
+  pair_gefs_icap:
+    source: "gefs_aod"
+    target: "icap_mme_model"
+    method: "bilinear"
+    kwargs:
+      merge: true
+      suffix: "_icap"
+
+  pair_gfs_igra:
+    source: "gfs_temp"
+    target: "igra2_obs"
+    method: "nearest"
+
+  pair_gfs_ish_t2m:
+    source: "gfs_t2m"
     target: "ish_lite_obs"
     method: "nearest"
+    forecast_leads: [0h, 24h]
+    kwargs:
+      time_tolerance: "3h"
+      materialize: false
+
+  pair_gfs_ish_wind10m:
+    source: "gfs_wind10m"
+    target: "ish_lite_obs"
+    method: "nearest"
+
+  pair_icap_aeronet:
+    source: "icap_mme_model"
+    target: "aeronet_obs"
+    method: "nearest"
+
+  pair_met_multi:
+    sources: ["gcafs_met", "gefs_ctrl"]
+    target: "ghcnh_obs"
+    method: "bilinear"
+    mask: giorgi              # MONET attaches the AR6 label here
+    kwargs:
+      time_tolerance: "3h"
 
 statistics:
   temp_stats:
