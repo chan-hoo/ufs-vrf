@@ -3,6 +3,20 @@
 # expanded into cycle-date globs. The cycle step is in days; 0 means 1.
 
 data:
+  gcafs_aod:
+    type: "gefs"
+    kwargs:
+      files: /gpfs/f6/bil-fire3/scratch/Barry.Baker/tmp/gefs*/12/chem/pgrb2ap25/*.grib2
+      filters:
+        typeOfFirstFixedSurface: 10 # Entire atmosphere aerosol variables
+        shortName: "totAOD550"
+      # Local files are opened as-is; select the leads to analyze here (hours,
+      # same units as the readers' lead_time option). Keeping only leads 0-21h
+      # avoids repeated valid times where one cycle's 24h forecast overlaps the
+      # next cycle's analysis.
+      sel:
+        lead_time: [0, 3, 6, 9, 12, 15, 18, 21]
+
   gcafs_met:
     type: "gefs"
     kwargs:
@@ -21,6 +35,171 @@ data:
       network_timeout: 300.0
       max_concurrent_requests: 4
 
+  gcafs_pm25:
+    type: "gefs"
+    kwargs:
+      # LOCAL source: master files on shared GPFS (May 2026 cycles).
+      files: /gpfs/f6/bil-fire3/world-shared/Barry.Baker/gcafs/gcafs.2026050*/12/model/atmos/master/gcafs.t12z.master.f*.grib2
+      filters:
+        typeOfFirstFixedSurface: 1
+        shortName: "tot_pm25_param193"
+      sel:
+        lead_time: [0, 3, 6, 9, 12, 15, 18, 21]
+    # Local files -> icechunk virtual references (no data copy).
+    zarr_store:
+      enabled: true
+      backend: "icechunk"
+      icechunk_url: "./zarr_stores/gcafs_pm25_icechunk"
+      max_scan_attempts: 5
+      network_timeout: 300.0
+      max_concurrent_requests: 4
+
+  gcafs_sflux:
+    type: "gefs"
+    kwargs:
+      files:
+        - /gpfs/f6/bil-fire3/world-shared/Barry.Baker/gcafs/gcafs.2026050[1-7]/12/model/atmos/master/gcafs.t12z.sflux.f0[012]*.grib2
+      filters:
+        shortName: ["DSWRF", "DLWRF"]
+        typeOfFirstFixedSurface: 1
+      sel:
+        lead_time: [0, 3, 6, 9, 12, 15, 18, 21]
+    zarr_store:
+      enabled: true
+      backend: "icechunk"
+      icechunk_url: "./zarr_stores/gcafs_sflux_may_icechunk"
+      max_scan_attempts: 5
+      network_timeout: 300.0
+      max_concurrent_requests: 4
+
+  gcafs_sst:
+    type: "gefs"
+    kwargs:
+      files:
+        - /gpfs/f6/bil-fire3/world-shared/Barry.Baker/gcafs/gcafs.2026050[1-7]/12/model/atmos/grib2/master/gcafs.t12z.sflux.f0[012]*.grib2
+      filters:
+        # Replace with the model skin/surface temperature field when present
+        # (e.g. TMP at typeOfFirstFixedSurface=1, or SKT). Not in current output.
+        shortName: ["TMP"]
+        typeOfFirstFixedSurface: 1
+      sel:
+        lead_time: [0, 6, 12, 18]
+    zarr_store:
+      enabled: true
+      backend: "icechunk"
+      icechunk_url: "./zarr_stores/gcafs_sst_may_icechunk"
+      max_scan_attempts: 5
+      network_timeout: 300.0
+      max_concurrent_requests: 4
+
+  gefs_aod:
+    type: "gefs"
+    kwargs:
+      start_date: "2025-08-01"
+      end_date: "2025-08-05"
+      product: "aerosol"
+      lead_time: [0, 3, 6, 9, 12, 15, 18, 21]
+      # grib2io/xarray backend filtering compatible with PR 246 workflows
+      filters:
+        typeOfFirstFixedSurface: 10 # Entire atmosphere aerosol variables
+        shortName: "totAOD550"
+    zarr_store:
+      enabled: true
+      backend: "icechunk"
+      # Local Icechunk destination for virtual references.
+      icechunk_url: "./zarr_stores/gefs_aerosol_icechunk"
+      max_scan_attempts: 5
+      network_timeout: 300.0
+      max_concurrent_requests: 4
+
+  gfs_temp:
+    type: "gfs"
+    kwargs:
+      dates: "2023-08-01"
+      lead_time: [0, 6, 12, 18, 24]
+      # GFS temperature on isobaric (pressure) surfaces (type 100)
+      filters:
+        shortName: "TMP"
+        typeOfFirstFixedSurface: 100
+      rename:
+        temperature: "temperature" # Kept as is or rename if needed, but wait: we can map TMP -> temperature
+        TMP: "temperature"
+      offset:
+        temperature: -273.15      # Kelvin to Celsius
+    zarr_store:
+      enabled: true
+      backend: "icechunk"
+      icechunk_url: "./zarr_stores/gfs_pressure_icechunk"
+      max_scan_attempts: 5
+      network_timeout: 60.0
+      max_concurrent_requests: 16
+
+  gfs_t2m:
+    type: "gfs"
+    kwargs:
+      dates: ["2023-08-01","2023-08-02","2023-08-03","2023-08-04","2023-08-05"]
+      lead_time: [0, 3, 6, 9, 12, 15, 18, 21]
+      # grib2io/xarray backend filtering compatible with PR 246 workflows
+      filters:
+        typeOfFirstFixedSurface: 103 # 2 m above ground level
+        shortName: "TMP"
+      isel:
+        height_above_ground: 0
+      rename:
+        temperature: "TMP_2maboveground"
+        TMP: "TMP_2maboveground"
+      offset:
+        TMP_2maboveground: -273.15 # Kelvin to Celsius
+    zarr_store:
+      enabled: true
+      backend: "icechunk"
+      # Required only when backend is "icechunk"; set to your own repo path.
+      icechunk_url: "./zarr_stores/gfs_t2m_icechunk"
+      max_scan_attempts: 5
+      network_timeout: 60.0
+      max_concurrent_requests: 16
+
+  gfs_t10m:
+    type: "gfs"
+    kwargs:
+      dates: "2023-08-01"
+      lead_time: [0, 3, 6, 9, 12, 15, 18, 21, 24]
+      # GFS wind components are loaded at the 10 m level (level type 103, value 10)
+      filters:
+        typeOfFirstFixedSurface: 103 # 10 m above ground level
+        valueOfFirstFixedSurface: 10
+      isel:
+        height_above_ground: 0
+    zarr_store:
+      enabled: true
+      backend: "icechunk"
+      icechunk_url: "./zarr_stores/gfs_wind_icechunk"
+      max_scan_attempts: 5
+      network_timeout: 60.0
+      max_concurrent_requests: 16
+
+  aeronet_obs:
+    type: "aeronet"
+    kwargs:
+      # AERONET data are retrieved from remote source (no local zarr required).
+      start_date: "2025-08-01"
+      end_date: "2025-08-05"
+      # Chunk long ranges to reduce risk of remote endpoint resets/timeouts.
+      n_chunks: 4
+      retries: 8
+      backoff_factor: 1.5
+      interp_to_aod_values: [550., 670.]
+      freq: "h"
+
+  era5_obs:
+    type: "era5"
+    family: era5
+    options:
+      source: aws            # anonymous public Icechunk (arco = GCS fallback)
+      variables: ["temperature_2m", "dewpoint_temperature_2m", "u_wind_10m", "v_wind_10m", "surface_pressure"]
+      dates: ["2026-05-01", "2026-10-31"]   # hourly range covering all model valid times
+    # bbox: [-130.0, 20.0, -60.0, 55.0]     # CONUS (west, south, east, north)
+
   ghcnh_obs:
     type: "ghcnh"
     family: ghcnh
@@ -31,6 +210,80 @@ data:
       variables: ["temperature", "dew_point_temperature", "wind_speed", "wind_direction"]
       layout: parquet     # compact per-station-year files (~MB vs tens of MB psv)
     # REMOTE: prep materializes real local zarr; compute never touches S3.
+
+  ghrsst_obs:
+    type: "ghrsst"
+    family: ghrsst
+    options:
+      dates: ["2026-05-01", "2026-05-02", "2026-05-03", "2026-05-04",
+              "2026-05-05", "2026-05-06", "2026-05-07"]
+      product: ghrsst_ncei_avhrr_anl
+      time_mode: native      # explicit; 'emc' would shift analysis time +24h
+
+  icap_mme_model:
+    type: "icap_mme"
+    kwargs:
+      dates: "2023-01-04"
+      product: "MMC"
+      data_var: "modeaod550"
+      download: true
+
+  igra2_obs:
+    type: "igra2"
+    kwargs:
+      dates: "2023-08-01"
+      site: "USM00072201"
+
+  ish_lite_obs:
+    type: ish_lite
+    kwargs:
+      dates: ["2023-08-06", "2023-08-10"]
+
+  ish_obs:
+    type: "ish_lite"
+    family: ish
+    options:
+      dates: ["2026-05-01", "2026-05-02", "2026-05-03", "2026-05-04",
+              "2026-05-05", "2026-05-06", "2026-05-07"]
+      # box order: [latmin, lonmin, latmax, lonmax] — mid-Atlantic/Northeast.
+      box: [36.0, -80.0, 42.0, -72.0]
+      n_procs: 4
+    # Family conventions normalize t2m/dew_pt_temp degC->K and derive
+    # u_wind/v_wind from ws/wdir (meteorological convention).
+    # ISH 'press' is sea-level pressure; the model flux product carries
+    # station pressure (PRES), so pressure comparison is omitted here.
+
+  ndbc_obs:
+    type: "ndbc"
+    family: ndbc
+    options:
+      stations: ["44009", "44013", "44008", "44025"]   # verified live realtime files
+      years: [2026]
+      # Explicit: October 2026 historical files are not published yet; the
+      # realtime2 files hold the last ~45 days, which covers the period.
+      realtime: true
+      n_procs: 4
+
+  openaq_pm25:
+    type: "openaq_aws"
+    family: openaq            # registry: anonymous archive, point pairing,
+                              # requires >=1 selection key (explicit sites fastest)
+    options:
+      dates: ["2026-05-01", "2026-05-02", "2026-05-03", "2026-05-04",
+              "2026-05-05", "2026-05-06", "2026-05-07"]
+      # US AirNow locations (CONUS; verified 2026-05-01 coverage).
+      siteid: ["1000", "1001", "1002", "1003", "1005", "1006", "1008", "1009"]
+      wide_fmt: true
+    # REMOTE source: prep materializes real local zarr
+    # (./zarr_stores/openaq_pm25_prep.zarr); compute never touches S3.
+
+  surfrad_obs:
+    type: "surfrad"
+    family: surfrad
+    options:
+      dates: ["2026-05-01", "2026-05-02", "2026-05-03", "2026-05-04",
+              "2026-05-05", "2026-05-06", "2026-05-07"]
+      sites: ["bon", "gwn", "psu"]   # verified live; tbl intermittently 403
 
 prep:
   store_dir: ./zarr_stores
@@ -43,6 +296,11 @@ pairing:
     method: "bilinear"
     kwargs:
       time_tolerance: "90min"
+
+  pair_gfs_ishlite_t10m:
+    source: "gfs_t10m"
+    target: "ish_lite_obs"
+    method: "nearest"
 
 statistics:
   temp_stats:
