@@ -165,11 +165,12 @@ input pairing name without its leading `pair_` (if present), and
 Other filenames remain unchanged.
 
 Plot `kwargs.title` templates can use `{{ pair_first }}` and
-`{{ pair_second }}` for the two parts of the input pairing name, split at
-the first underscore after removing the optional `pair_` prefix. For example,
-`pair_gcafs_ghcnh_2` gives `gcafs` and `ghcnh_2`. Use the Jinja `upper`
-filter to capitalize them; keep the variable and plot description in the
-title template. A title using these variables requires two nonempty parts.
+`{{ pair_second }}` for the first two underscore-separated parts of the input
+pairing name, after removing the optional `pair_` prefix. Any remaining
+`pair_info` is excluded from the title: `pair_gfs_ishlite_t10m` gives `gfs`
+and `ishlite`. The info suffix may be omitted. Use the Jinja `upper` filter
+to capitalize the names; keep the variable and plot description in the title
+template. A title using these variables requires two nonempty parts.
 
 MDT templates can reference resolved `nco_vars` directly, such as
 `{{ COMINgcafs }}`, along with `{{ HOMEufsvrf }}` and `{{ app.platform }}`.

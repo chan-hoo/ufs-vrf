@@ -279,7 +279,7 @@ class MDTSetupTests(unittest.TestCase):
                 )
                 self.assertEqual(
                     output["plots"]["temp_spatial"]["kwargs"]["title"],
-                    "GCAFS vs. GHCNH_2 2m Temperature Bias",
+                    "GCAFS vs. GHCNH 2m Temperature Bias",
                 )
         self.assertEqual(
             yaml.safe_load((self.directory / "config_mdt.yaml").read_text()), mdt
@@ -317,6 +317,7 @@ class MDTSetupTests(unittest.TestCase):
             (None, "requires a pairing input for its title"),
             ("pair_single", "requires a pairing name with two parts for its title"),
             ("pair_first_", "requires a pairing name with two parts for its title"),
+            ("pair_first__info", "requires a pairing name with two parts for its title"),
         ):
             with self.subTest(pairing=pairing):
                 plot["input"] = pairing
@@ -329,6 +330,19 @@ class MDTSetupTests(unittest.TestCase):
         self.generate(base, script_dir=self.directory)
         output = yaml.safe_load((self.directory / "config_mdt_analysis.yaml").read_text())
         self.assertEqual(output["plots"]["temp_spatial"]["kwargs"]["title"], "Custom title")
+
+    def test_plot_title_ignores_full_pair_info(self):
+        base = deepcopy(self.base)
+        base["task_list"] = ["mdt_analysis"]
+        base["tasks"]["mdt_analysis"]["groups"] = {"plots": ["temp_spatial"]}
+        mdt = deepcopy(self.mdt)
+        mdt["plots"]["temp_spatial"]["input"] = "pair_gfs_ishlite_t10m_extra"
+        (self.directory / "config_mdt.yaml").write_text(yaml.safe_dump(mdt))
+        self.generate(base, script_dir=self.directory)
+        output = yaml.safe_load((self.directory / "config_mdt_analysis.yaml").read_text())
+        kwargs = output["plots"]["temp_spatial"]["kwargs"]
+        self.assertEqual(kwargs["title"], "GFS vs. ISHLITE 2m Temperature Bias")
+        self.assertEqual(kwargs["savename"], "gfs_ishlite_t10m_extra_temp_spatial.png")
 
     def test_pairing_assignments_reject_invalid_references(self):
         base = deepcopy(self.base)

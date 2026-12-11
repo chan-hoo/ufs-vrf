@@ -1480,13 +1480,13 @@ class ConfigGenerator:
                                 pair_name = pairing.removeprefix("pair_")
                                 name_context["pair_name"] = pair_name
                                 if variables & {"pair_first", "pair_second"}:
-                                    parts = pair_name.split("_", 1)
-                                    if len(parts) != 2 or not all(parts):
+                                    parts = pair_name.split("_", 2)
+                                    if len(parts) < 2 or not all(parts[:2]):
                                         raise ValueError(
                                             f"Task '{task_name}': {section} entry {group_key!r} "
                                             f"requires a pairing name with two parts for its {field}."
                                         )
-                                    name_context["pair_first"], name_context["pair_second"] = parts
+                                    name_context["pair_first"], name_context["pair_second"] = parts[:2]
                             kwargs[field] = resolve_config_references(value, name_context)
 
                 task_config = resolve_config_references(
