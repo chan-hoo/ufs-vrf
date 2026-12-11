@@ -46,33 +46,33 @@ pairing:
 
 statistics:
   temp_stats:
-    input: "pair_gcafs_ghcnh"
+    input: null  # Filled by setup.py.
     metrics: ["rmse", "mb", "mae", "r2", "ioa_m"]
     kwargs:
       obs_var: "temperature"
       mod_var: "TMP"
-      savename: "gcafs_ghcnh_temp_stats.md"
+      savename: "{{ pair_name }}_{{ group_key }}.md"
   dewpoint_stats:
-    input: "pair_gcafs_ghcnh"
+    input: null  # Filled by setup.py.
     metrics: ["rmse", "mb", "mae", "r2", "ioa_m"]
     kwargs:
       obs_var: "dew_point_temperature"
       mod_var: "DPT"
-      savename: "gcafs_ghcnh_dewpoint_stats.md"
+      savename: "{{ pair_name }}_{{ group_key }}.md"
   wind_stats:
-    input: "pair_gcafs_ghcnh"
+    input: null  # Filled by setup.py.
     metrics: ["rmse", "mb", "mae", "r2", "ioa_m"]
     kwargs:
       obs_var: "wind_speed"
       mod_var: "WSPD_10maboveground"
-      savename: "gcafs_ghcnh_wind_stats.md"
+      savename: "{{ pair_name }}_{{ group_key }}.md"
 
 plots:
   temp_spatial:
-    input: "pair_gcafs_ghcnh"
+    input: null  # Filled by setup.py.
     type: "spatial_bias_scatter"
     kwargs:
-      savename: "gcafs_ghcnh_temp_spatial.png"
+      savename: "{{ pair_name }}_{{ group_key }}.png"
       title: "GCAFS vs GHCNh 2m Temperature Bias"
       resolution: "10m"
       states:
@@ -86,11 +86,11 @@ plots:
       lon_coord: "longitude"
       lat_coord: "latitude"
   wind_scatter:
-    input: "pair_gcafs_ghcnh"
+    input: null  # Filled by setup.py.
     type: "scatter"
     kwargs:
       var1: "wind_speed"
       var2: "WSPD_10maboveground"
-      savename: "gcafs_ghcnh_wind_scatter.png"
+      savename: "{{ pair_name }}_{{ group_key }}.png"
       title: "GCAFS vs GHCNh 10m Wind Speed"
       alpha: 0.5

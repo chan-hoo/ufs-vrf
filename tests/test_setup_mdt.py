@@ -187,6 +187,142 @@ class MDTSetupTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "common.cycles.stop"):
             self.generate(base, script_dir=self.directory)
 
+    def test_default_and_sample_analysis_inputs_follow_pairing(self):
+        sample_path = ROOT / "parm" / "config_samples" / "config_base_mdt_gcafs_ctest.yaml"
+        for base in (self.base, yaml.safe_load(sample_path.read_text())):
+            with self.subTest(workflow_manager=base["app"]["workflow_manager"]):
+                base = deepcopy(base)
+                base["task_list"] = ["mdt_analysis"]
+                self.generate(base)
+                output = yaml.safe_load(
+                    (self.directory / "config_mdt_analysis.yaml").read_text()
+                )
+                for section in ("statistics", "plots"):
+                    self.assertTrue(output[section])
+                    self.assertTrue(all(
+                        entry["input"] == "pair_gcafs_ghcnh"
+                        for entry in output[section].values()
+                    ))
+                    extension = "md" if section == "statistics" else "png"
+                    for name, entry in output[section].items():
+                        self.assertEqual(
+                            entry["kwargs"]["savename"],
+                            f"gcafs_ghcnh_{name}.{extension}",
+                        )
+
+    def test_pairing_assignments_fill_statistics_and_plot_inputs(self):
+        first = "pair_gcafs_ghcnh"
+        second = "pair_gcafs_ghcnh_2"
+        mdt = deepcopy(self.mdt)
+        mdt["pairing"][second] = deepcopy(mdt["pairing"][first])
+        mdt["statistics"]["temp_stats"]["input"] = "old_pairing"
+        mdt["plots"]["wind_scatter"]["kwargs"]["savename"] = "custom.png"
+        (self.directory / "config_mdt.yaml").write_text(yaml.safe_dump(mdt))
+        base = deepcopy(self.base)
+        base["task_list"] = ["mdt_analysis"]
+        groups = base["tasks"]["mdt_analysis"]["groups"]
+        groups["pairing"] = [first, second]
+        cases = (
+            (
+                {first: ["temp_stats", "dewpoint_stats"], second: ["wind_stats"]},
+                [{first: ["wind_scatter"]}, {second: ["temp_spatial"]}],
+            ),
+            (
+                yaml.safe_load(
+                    "value:\n  - pair_gcafs_ghcnh:[temp_stats, dewpoint_stats]\n"
+                    "  - pair_gcafs_ghcnh_2:[wind_stats]\n"
+                )["value"],
+                yaml.safe_load(
+                    "value:\n  - pair_gcafs_ghcnh:[wind_scatter]\n"
+                    "  - pair_gcafs_ghcnh_2:[temp_spatial]\n"
+                )["value"],
+            ),
+        )
+        for statistics, plots in cases:
+            with self.subTest(statistics=statistics):
+                groups["statistics"] = statistics
+                groups["plots"] = plots
+                self.generate(base, script_dir=self.directory)
+                output = yaml.safe_load(
+                    (self.directory / "config_mdt_analysis.yaml").read_text()
+                )
+                self.assertEqual(
+                    {name: config["input"] for name, config in output["statistics"].items()},
+                    {"temp_stats": first, "dewpoint_stats": first, "wind_stats": second},
+                )
+                self.assertEqual(
+                    {name: config["input"] for name, config in output["plots"].items()},
+                    {"wind_scatter": first, "temp_spatial": second},
+                )
+                self.assertEqual(
+                    {name: config["kwargs"]["savename"] for name, config
+                     in output["statistics"].items()},
+                    {
+                        "temp_stats": "gcafs_ghcnh_temp_stats.md",
+                        "dewpoint_stats": "gcafs_ghcnh_dewpoint_stats.md",
+                        "wind_stats": "gcafs_ghcnh_2_wind_stats.md",
+                    },
+                )
+                self.assertEqual(
+                    {name: config["kwargs"]["savename"] for name, config
+                     in output["plots"].items()},
+                    {"wind_scatter": "custom.png",
+                     "temp_spatial": "gcafs_ghcnh_2_temp_spatial.png"},
+                )
+        self.assertEqual(
+            yaml.safe_load((self.directory / "config_mdt.yaml").read_text()), mdt
+        )
+
+        groups["statistics"] = "pair_gcafs_ghcnh:[temp_stats, dewpoint_stats, wind_stats]"
+        groups["plots"] = {first: ["temp_spatial", "wind_scatter"]}
+        self.generate(base, script_dir=self.directory)
+        output = yaml.safe_load((self.directory / "config_mdt_analysis.yaml").read_text())
+        self.assertTrue(all(item["input"] == first for item in output["statistics"].values()))
+
+        groups["statistics"] = ["temp_stats"]
+        groups["plots"] = []
+        self.generate(base, script_dir=self.directory)
+        output = yaml.safe_load((self.directory / "config_mdt_analysis.yaml").read_text())
+        self.assertEqual(output["statistics"]["temp_stats"]["input"], "old_pairing")
+        self.assertEqual(
+            output["statistics"]["temp_stats"]["kwargs"]["savename"],
+            "old_pairing_temp_stats.md",
+        )
+
+        groups["statistics"] = ["dewpoint_stats"]
+        with self.assertRaisesRegex(ValueError, "requires a pairing input for its savename"):
+            self.generate(base, script_dir=self.directory)
+
+    def test_pairing_assignments_reject_invalid_references(self):
+        base = deepcopy(self.base)
+        base["task_list"] = ["mdt_analysis"]
+        groups = base["tasks"]["mdt_analysis"]["groups"]
+        for section, entry in (("statistics", "temp_stats"), ("plots", "temp_spatial")):
+            for assignment in (
+                {"missing_pair": [entry]},
+                f"missing_pair:[{entry}]",
+            ):
+                with self.subTest(section=section, assignment=assignment):
+                    invalid = deepcopy(base)
+                    invalid["tasks"]["mdt_analysis"]["groups"][section] = assignment
+                    with self.assertRaisesRegex(
+                        ValueError,
+                        f"Task 'mdt_analysis': {section} pairing 'missing_pair' "
+                        "is not selected in pairing",
+                    ):
+                        self.generate(invalid)
+        for assignments, error in (
+            ({"pair_gcafs_ghcnh": ["missing"]}, "unknown statistics entries"),
+            ([{"pair_gcafs_ghcnh": ["temp_stats"]},
+              {"pair_gcafs_ghcnh": ["temp_stats"]}], "duplicate statistics entry"),
+            ({"pair_gcafs_ghcnh": "temp_stats"}, "invalid statistics assignment"),
+            (["pair_gcafs_ghcnh:[temp_stats"], "invalid statistics assignment"),
+        ):
+            with self.subTest(assignments=assignments):
+                groups["statistics"] = assignments
+                with self.assertRaisesRegex(ValueError, error):
+                    self.generate(base)
+
     def test_mdt_options_dates_reject_invalid_cycles(self):
         for cycles, error in (
             ({"start": "2026-05-01", "step": 1}, "common.cycles.stop"),

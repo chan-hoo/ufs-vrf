@@ -136,6 +136,34 @@ to lists of entry names. Setup writes the selected entries, retaining their
 sections, to `configs/config_<task>.yaml`. Other tasks continue to use a list
 of base configuration groups.
 
+For MDT `statistics` and `plots`, select entries by pairing to set their
+`input` in the generated configuration. Pairings must also be selected in
+the `pairing` group; an entry can be assigned to only one pairing per task.
+For example:
+
+```yaml
+groups:
+  pairing: [pair_one, pair_two]
+  statistics:
+    pair_one: [temp_stats, dewpoint_stats]
+    pair_two: [wind_stats]
+  plots:
+    pair_one: [wind_scatter]
+    pair_two: [temp_spatial]
+```
+
+Lists of pairing mappings are also supported, as is the compact form
+`pair_one:[temp_stats, dewpoint_stats]` (alone or in a list). Existing lists
+of entry names remain supported but require a non-null `input` in each selected
+`config_mdt.yaml` entry. Pairing assignments fill or override that `input`.
+
+In a statistics or plot `kwargs.savename`, use `{{ pair_name }}` for the
+input pairing name without its leading `pair_` (if present), and
+`{{ group_key }}` for the statistics or plot entry name. For example,
+`{{ pair_name }}_{{ group_key }}.md` produces
+`gcafs_ghcnh_temp_stats.md` for `pair_gcafs_ghcnh` and `temp_stats`.
+Other filenames remain unchanged.
+
 MDT templates can reference resolved `nco_vars` directly, such as
 `{{ COMINgcafs }}`, along with `{{ HOMEufsvrf }}` and `{{ app.platform }}`.
 For MDT tasks containing a `data` section, `{{ hh }}` is the two-digit hour

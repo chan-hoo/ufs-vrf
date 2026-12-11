@@ -34,8 +34,10 @@ tasks:
       data: [gcafs_met, ghcnh_obs]
       prep: [store_dir, summary_file]
       pairing: [pair_gcafs_ghcnh]
-      statistics: [temp_stats, dewpoint_stats, wind_stats]
-      plots: [temp_spatial, wind_scatter]
+      statistics:
+        pair_gcafs_ghcnh: [temp_stats, dewpoint_stats, wind_stats]
+      plots:
+        pair_gcafs_ghcnh: [temp_spatial, wind_scatter]
     hpc:
       memory_per_node: null
       nprocs: 4

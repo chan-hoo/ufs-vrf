@@ -1318,6 +1318,57 @@ class ConfigGenerator:
                         raise ValueError(
                             f"Task '{task_name}': invalid MDT section {section!r}."
                         )
+                    assignments = None
+                    if section in ("statistics", "plots"):
+                        entries = [names] if isinstance(names, (dict, str)) else names
+                        if isinstance(entries, list) and any(
+                            isinstance(entry, dict)
+                            or (isinstance(entry, str) and ":" in entry)
+                            for entry in entries
+                        ):
+                            assignments = {}
+                            for entry in entries:
+                                if isinstance(entry, str):
+                                    pairing, separator, value = entry.partition(":")
+                                    if not separator:
+                                        raise ValueError(
+                                            f"Task '{task_name}': invalid {section} assignment {entry!r}."
+                                        )
+                                    try:
+                                        entry = {pairing.strip(): yaml.safe_load(value)}
+                                    except yaml.YAMLError as exc:
+                                        raise ValueError(
+                                            f"Task '{task_name}': invalid {section} assignment {entry!r}."
+                                        ) from exc
+                                if not isinstance(entry, dict):
+                                    raise ValueError(
+                                        f"Task '{task_name}': invalid {section} assignment {entry!r}."
+                                    )
+                                for pairing, selected in entry.items():
+                                    if (
+                                        not isinstance(pairing, str)
+                                        or not isinstance(selected, list)
+                                        or not all(isinstance(name, str) for name in selected)
+                                    ):
+                                        raise ValueError(
+                                            f"Task '{task_name}': invalid {section} assignment {entry!r}."
+                                        )
+                                    selected_pairings = group_names.get("pairing")
+                                    if (
+                                        not isinstance(selected_pairings, list)
+                                        or pairing not in selected_pairings
+                                    ):
+                                        raise ValueError(
+                                            f"Task '{task_name}': {section} pairing {pairing!r} "
+                                            "is not selected in pairing."
+                                        )
+                                    for name in selected:
+                                        if name in assignments:
+                                            raise ValueError(
+                                                f"Task '{task_name}': duplicate {section} entry {name!r}."
+                                            )
+                                        assignments[name] = pairing
+                            names = list(assignments)
                     if not isinstance(names, list) or not all(
                         isinstance(name, str) for name in names
                     ):
@@ -1337,6 +1388,13 @@ class ConfigGenerator:
                     task_config[section] = {
                         name: deepcopy(source[name]) for name in names
                     }
+                    if assignments is not None:
+                        for name, pairing in assignments.items():
+                            if not isinstance(task_config[section][name], dict):
+                                raise ValueError(
+                                    f"Task '{task_name}': {section} entry {name!r} must be a mapping."
+                                )
+                            task_config[section][name]["input"] = pairing
 
                 resolution_context: dict[str, Any] = {
                     **self.config["nco_vars"],
@@ -1395,6 +1453,29 @@ class ConfigGenerator:
                                     kwargs["start_date"] = start_date_formatted
                                 if "end_date" in kwargs:
                                     kwargs["end_date"] = stop_date_formatted
+
+                for section in ("statistics", "plots"):
+                    for group_key, item in task_config.get(section, {}).items():
+                        if not isinstance(item, dict) or not isinstance(item.get("kwargs"), dict):
+                            continue
+                        kwargs = item["kwargs"]
+                        savename = kwargs.get("savename")
+                        if not isinstance(savename, str) or "{{" not in savename:
+                            continue
+                        variables = meta.find_undeclared_variables(Environment().parse(savename))
+                        pairing = item.get("input")
+                        if "pair_name" in variables and (
+                            not isinstance(pairing, str)
+                            or not pairing.removeprefix("pair_")
+                        ):
+                            raise ValueError(
+                                f"Task '{task_name}': {section} entry {group_key!r} "
+                                "requires a pairing input for its savename."
+                            )
+                        name_context = {**resolution_context, "group_key": group_key}
+                        if isinstance(pairing, str):
+                            name_context["pair_name"] = pairing.removeprefix("pair_")
+                        kwargs["savename"] = resolve_config_references(savename, name_context)
 
                 task_config = resolve_config_references(
                     task_config, resolution_context,
