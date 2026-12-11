@@ -1459,23 +1459,35 @@ class ConfigGenerator:
                         if not isinstance(item, dict) or not isinstance(item.get("kwargs"), dict):
                             continue
                         kwargs = item["kwargs"]
-                        savename = kwargs.get("savename")
-                        if not isinstance(savename, str) or "{{" not in savename:
-                            continue
-                        variables = meta.find_undeclared_variables(Environment().parse(savename))
-                        pairing = item.get("input")
-                        if "pair_name" in variables and (
-                            not isinstance(pairing, str)
-                            or not pairing.removeprefix("pair_")
-                        ):
-                            raise ValueError(
-                                f"Task '{task_name}': {section} entry {group_key!r} "
-                                "requires a pairing input for its savename."
-                            )
-                        name_context = {**resolution_context, "group_key": group_key}
-                        if isinstance(pairing, str):
-                            name_context["pair_name"] = pairing.removeprefix("pair_")
-                        kwargs["savename"] = resolve_config_references(savename, name_context)
+                        fields = ("savename", "title") if section == "plots" else ("savename",)
+                        for field in fields:
+                            value = kwargs.get(field)
+                            if not isinstance(value, str) or "{{" not in value:
+                                continue
+                            variables = meta.find_undeclared_variables(Environment().parse(value))
+                            pairing = item.get("input")
+                            pair_variables = {"pair_name", "pair_first", "pair_second"}
+                            if variables & pair_variables and (
+                                not isinstance(pairing, str)
+                                or not pairing.removeprefix("pair_")
+                            ):
+                                raise ValueError(
+                                    f"Task '{task_name}': {section} entry {group_key!r} "
+                                    f"requires a pairing input for its {field}."
+                                )
+                            name_context = {**resolution_context, "group_key": group_key}
+                            if isinstance(pairing, str):
+                                pair_name = pairing.removeprefix("pair_")
+                                name_context["pair_name"] = pair_name
+                                if variables & {"pair_first", "pair_second"}:
+                                    parts = pair_name.split("_", 1)
+                                    if len(parts) != 2 or not all(parts):
+                                        raise ValueError(
+                                            f"Task '{task_name}': {section} entry {group_key!r} "
+                                            f"requires a pairing name with two parts for its {field}."
+                                        )
+                                    name_context["pair_first"], name_context["pair_second"] = parts
+                            kwargs[field] = resolve_config_references(value, name_context)
 
                 task_config = resolve_config_references(
                     task_config, resolution_context,

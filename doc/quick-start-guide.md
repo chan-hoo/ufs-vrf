@@ -164,6 +164,13 @@ input pairing name without its leading `pair_` (if present), and
 `gcafs_ghcnh_temp_stats.md` for `pair_gcafs_ghcnh` and `temp_stats`.
 Other filenames remain unchanged.
 
+Plot `kwargs.title` templates can use `{{ pair_first }}` and
+`{{ pair_second }}` for the two parts of the input pairing name, split at
+the first underscore after removing the optional `pair_` prefix. For example,
+`pair_gcafs_ghcnh_2` gives `gcafs` and `ghcnh_2`. Use the Jinja `upper`
+filter to capitalize them; keep the variable and plot description in the
+title template. A title using these variables requires two nonempty parts.
+
 MDT templates can reference resolved `nco_vars` directly, such as
 `{{ COMINgcafs }}`, along with `{{ HOMEufsvrf }}` and `{{ app.platform }}`.
 For MDT tasks containing a `data` section, `{{ hh }}` is the two-digit hour

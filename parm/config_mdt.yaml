@@ -73,7 +73,7 @@ plots:
     type: "spatial_bias_scatter"
     kwargs:
       savename: "{{ pair_name }}_{{ group_key }}.png"
-      title: "GCAFS vs GHCNh 2m Temperature Bias"
+      title: "{{ pair_first | upper }} vs. {{ pair_second | upper }} 2m Temperature Bias"
       resolution: "10m"
       states:
         edgecolor: "gray"
@@ -92,5 +92,5 @@ plots:
       var1: "wind_speed"
       var2: "WSPD_10maboveground"
       savename: "{{ pair_name }}_{{ group_key }}.png"
-      title: "GCAFS vs GHCNh 10m Wind Speed"
+      title: "{{ pair_first | upper }} vs. {{ pair_second | upper }} 10m Wind Speed"
       alpha: 0.5

@@ -209,6 +209,14 @@ class MDTSetupTests(unittest.TestCase):
                             entry["kwargs"]["savename"],
                             f"gcafs_ghcnh_{name}.{extension}",
                         )
+                self.assertEqual(
+                    output["plots"]["temp_spatial"]["kwargs"]["title"],
+                    "GCAFS vs. GHCNH 2m Temperature Bias",
+                )
+                self.assertEqual(
+                    output["plots"]["wind_scatter"]["kwargs"]["title"],
+                    "GCAFS vs. GHCNH 10m Wind Speed",
+                )
 
     def test_pairing_assignments_fill_statistics_and_plot_inputs(self):
         first = "pair_gcafs_ghcnh"
@@ -269,6 +277,10 @@ class MDTSetupTests(unittest.TestCase):
                     {"wind_scatter": "custom.png",
                      "temp_spatial": "gcafs_ghcnh_2_temp_spatial.png"},
                 )
+                self.assertEqual(
+                    output["plots"]["temp_spatial"]["kwargs"]["title"],
+                    "GCAFS vs. GHCNH_2 2m Temperature Bias",
+                )
         self.assertEqual(
             yaml.safe_load((self.directory / "config_mdt.yaml").read_text()), mdt
         )
@@ -292,6 +304,31 @@ class MDTSetupTests(unittest.TestCase):
         groups["statistics"] = ["dewpoint_stats"]
         with self.assertRaisesRegex(ValueError, "requires a pairing input for its savename"):
             self.generate(base, script_dir=self.directory)
+
+    def test_plot_title_pair_names_require_two_parts(self):
+        base = deepcopy(self.base)
+        base["task_list"] = ["mdt_analysis"]
+        base["tasks"]["mdt_analysis"]["groups"] = {"plots": ["temp_spatial"]}
+        mdt = deepcopy(self.mdt)
+        plot = mdt["plots"]["temp_spatial"]
+        plot["kwargs"]["savename"] = "fixed.png"
+        path = self.directory / "config_mdt.yaml"
+        for pairing, error in (
+            (None, "requires a pairing input for its title"),
+            ("pair_single", "requires a pairing name with two parts for its title"),
+            ("pair_first_", "requires a pairing name with two parts for its title"),
+        ):
+            with self.subTest(pairing=pairing):
+                plot["input"] = pairing
+                path.write_text(yaml.safe_dump(mdt))
+                with self.assertRaisesRegex(ValueError, error):
+                    self.generate(base, script_dir=self.directory)
+
+        plot["kwargs"]["title"] = "Custom title"
+        path.write_text(yaml.safe_dump(mdt))
+        self.generate(base, script_dir=self.directory)
+        output = yaml.safe_load((self.directory / "config_mdt_analysis.yaml").read_text())
+        self.assertEqual(output["plots"]["temp_spatial"]["kwargs"]["title"], "Custom title")
 
     def test_pairing_assignments_reject_invalid_references(self):
         base = deepcopy(self.base)
