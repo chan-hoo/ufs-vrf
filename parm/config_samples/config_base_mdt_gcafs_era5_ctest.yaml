@@ -1,0 +1,56 @@
+app:
+  account: epic
+  exp_case_name: test_mdt_gcafs_era5
+  forecast_type: gcafs
+  platform: ursa
+  run_type: ctest
+  workflow_manager: ecflow
+nco_vars:
+  COMINgcafs: '{{ HOMEufsvrf }}/fix/data_{{ app.platform }}/ctest/gcafs/forecast'
+  envir: test
+  KEEPDATA: 'YES'
+  model_ver: v0.0.1
+  NET: test_net
+  OPS_PATH: '{{ HOMEufsvrf }}/parm/PTMP'
+  RUN: '{{ app.exp_case_name }}'
+config_common:
+  - app
+  - nco_vars
+task_list:
+  - mdt_prep
+  - mdt_analysis
+tasks:
+  mdt_prep:
+    groups:
+      data: [gcafs_met, era5_obs]
+      prep: [store_dir, summary_file]
+    hpc:
+      memory_per_node: null
+      nprocs: 1
+      walltime: "00:30:00"
+    external_data: true
+  mdt_analysis:
+    groups:
+      data: [gcafs_met, era5_obs]
+      prep: [store_dir, summary_file]
+      pairing: [pair_gcafs_era5]
+      statistics:
+        pair_gcafs_era5: [temp_stats, dewpoint_stats, uwind_stats, vwind_stats, pressure_stats]
+    variable_lookups: # variables can be found in config_mdt_var.yaml
+      statistics:
+        temp_stats: {variable: temperature_2m, observation: era5, model: gcafs}
+        dewpoint_stats: {variable: dewpoint, observation: era5, model: gcafs}
+        uwind_stats: {variable: u_wind_10m, observation: era5, model: gcafs}
+        vwind_stats: {variable: v_wind_10m, observation: era5, model: gcafs}
+        pressure_stats: {variable: pressure, observation: era5, model: gcafs}
+    hpc:
+      memory_per_node: null
+      nprocs: 4
+      walltime: "00:30:00"
+    external_data: false
+common:
+  cycles:
+    start: '2026-05-01T12:00:00'
+    step: 1
+    stop: '2026-05-07T12:00:00'
+

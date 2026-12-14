@@ -357,9 +357,6 @@ pairing:
     source: "gcafs_met"
     target: "era5_obs"
     method: "bilinear"
-    mask: giorgi
-    kwargs:
-      time_tolerance: "3h"
 
   pair_gcafs_ghcnh:
     source: "gcafs_met"
