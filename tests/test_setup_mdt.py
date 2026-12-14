@@ -137,6 +137,42 @@ class MDTSetupTests(unittest.TestCase):
                                 self.assertEqual(fields["start_date"], str(start)[:10])
                                 self.assertEqual(fields["end_date"], str(stop)[:10])
 
+    def test_surfrad_dates_are_filled_by_setup(self):
+        base = deepcopy(self.base)
+        base["task_list"] = ["mdt_prep"]
+        base["tasks"]["mdt_prep"]["groups"] = {"data": ["surfrad_obs"]}
+        base["common"]["cycles"] = {
+            "start": "2026-10-15T12:00:00",
+            "stop": "2026-10-17T12:00:00",
+            "step": 1,
+        }
+        self.generate(base)
+        output = yaml.safe_load(
+            (self.directory / "config_mdt_prep.yaml").read_text()
+        )
+        self.assertEqual(
+            output["data"]["surfrad_obs"]["options"]["dates"],
+            ["2026-10-15", "2026-10-16", "2026-10-17"],
+        )
+
+    def test_prep_summary_resolves_pair_second(self):
+        for data, expected in (
+            (["gcafs_met", "era5_obs"], "prep_summary_era5.json"),
+            (["gcafs_sflux", "surfrad_obs"], "prep_summary_surfrad.json"),
+        ):
+            with self.subTest(data=data):
+                base = deepcopy(self.base)
+                base["task_list"] = ["mdt_prep"]
+                base["tasks"]["mdt_prep"]["groups"] = {
+                    "data": data,
+                    "prep": ["store_dir", "summary_file"],
+                }
+                self.generate(base)
+                output = yaml.safe_load(
+                    (self.directory / "config_mdt_prep.yaml").read_text()
+                )
+                self.assertEqual(output["prep"]["summary_file"], expected)
+
     def test_mdt_file_patterns_follow_cycles(self):
         cases = (
             ("2026-10-15", "2026-10-31", 1,

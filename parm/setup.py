@@ -112,6 +112,91 @@ def mdt_cycle_dates(cycles: dict) -> list[str]:
     ]
 
 
+def populate_mdt_date_fields(task_config: dict, cycles: dict) -> None:
+    """Populate date lists and ranges in selected MDT data entries."""
+    data = task_config.get("data")
+    if not isinstance(data, dict):
+        return
+
+    date_lists = [
+        item[field]
+        for item in data.values()
+        if isinstance(item, dict)
+        for field in ("options", "kwargs")
+        if isinstance(item.get(field), dict) and "dates" in item[field]
+    ]
+    date_ranges = [
+        item["kwargs"]
+        for item in data.values()
+        if isinstance(item, dict)
+        and isinstance(item.get("kwargs"), dict)
+        and ("start_date" in item["kwargs"] or "end_date" in item["kwargs"])
+    ]
+    if not date_lists and not date_ranges:
+        return
+
+    dates = mdt_cycle_dates(cycles)
+    for fields in date_lists:
+        fields["dates"] = dates.copy()
+    for fields in date_ranges:
+        if "start_date" in fields:
+            fields["start_date"] = dates[0]
+        if "end_date" in fields:
+            stop_date = cycles.get("stop")
+            fields["end_date"] = datetime.fromisoformat(str(stop_date)).date().isoformat()
+
+
+def resolve_mdt_prep_pairing(
+    task_config: dict,
+    group_names: dict,
+    mdt_config: dict,
+    task_name: str,
+) -> str:
+    """Resolve the pairing name used by pairing-aware prep fields."""
+    explicit = group_names.get("pairing")
+    if isinstance(explicit, list) and explicit:
+        if len(explicit) == 1 and isinstance(explicit[0], str):
+            return explicit[0]
+        raise ValueError(
+            f"Task '{task_name}': prep fields using pair_name/pair_first/pair_second "
+            "require exactly one selected pairing."
+        )
+
+    data_names = set(task_config.get("data", {}))
+    candidates = {}
+    for name, pairing in mdt_config.get("pairing", {}).items():
+        if not isinstance(pairing, dict):
+            continue
+        related = set(pairing.get("sources", []) if isinstance(pairing.get("sources"), list) else [])
+        for key in ("source", "target"):
+            value = pairing.get(key)
+            if isinstance(value, str):
+                related.add(value)
+        target = pairing.get("target")
+        if isinstance(target, str) and target in data_names:
+            candidates[name] = 2
+        elif related & data_names:
+            candidates[name] = 1
+
+    if not candidates:
+        raise ValueError(
+            f"Task '{task_name}': prep fields using pair_name/pair_first/pair_second "
+            "could not infer a pairing from the selected data."
+        )
+    candidates = [name for name, score in candidates.items() if score == max(candidates.values())]
+    if len(candidates) == 1:
+        return candidates[0]
+    if not candidates:
+        raise ValueError(
+            f"Task '{task_name}': prep fields using pair_name/pair_first/pair_second "
+            "could not infer a pairing from the selected data."
+        )
+    raise ValueError(
+        f"Task '{task_name}': prep fields using pair_name/pair_first/pair_second "
+        "are ambiguous; select exactly one pairing."
+    )
+
+
 def expand_mdt_file_dates(files: Any, cycles: dict) -> Any:
     """Expand cycle-date placeholders in MDT file patterns."""
     placeholder = re.compile(r"{{\s*yyyymmdd\s*}}")
@@ -1478,31 +1563,7 @@ class ConfigGenerator:
                 if "data" in task_config:
                     cycles = self.config.get("common", {}).get("cycles", {})
                     start_date_str = cycles.get("start")
-                    stop_date_str = cycles.get("stop")
-
-                    date_lists = [
-                        item[field]
-                        for item in task_config["data"].values()
-                        if isinstance(item, dict)
-                        for field in ("options", "kwargs")
-                        if isinstance(item.get(field), dict) and "dates" in item[field]
-                    ]
-                    date_ranges = [
-                        item["kwargs"]
-                        for item in task_config["data"].values()
-                        if isinstance(item, dict)
-                        and isinstance(item.get("kwargs"), dict)
-                        and ("start_date" in item["kwargs"] or "end_date" in item["kwargs"])
-                    ]
-                    if date_lists or date_ranges:
-                        dates = mdt_cycle_dates(cycles)
-                        for fields in date_lists:
-                            fields["dates"] = dates.copy()
-                        for fields in date_ranges:
-                            if "start_date" in fields:
-                                fields["start_date"] = dates[0]
-                            if "end_date" in fields:
-                                fields["end_date"] = datetime.fromisoformat(str(stop_date_str)).date().isoformat()
+                    populate_mdt_date_fields(task_config, cycles)
 
                     for item in task_config["data"].values():
                         if isinstance(item, dict) and isinstance(item.get("kwargs"), dict):
@@ -1556,6 +1617,27 @@ class ConfigGenerator:
                                         )
                                     name_context["pair_first"], name_context["pair_second"] = parts[:2]
                             kwargs[field] = resolve_config_references(value, name_context)
+
+                if "prep" in task_config:
+                    variables = meta.find_undeclared_variables(
+                        Environment().parse(yaml.safe_dump(task_config["prep"]))
+                    )
+                    if variables & {"pair_name", "pair_first", "pair_second"}:
+                        pairing = resolve_mdt_prep_pairing(
+                            task_config, group_names, mdt_config, task_name,
+                        )
+                        pair_name = pairing.removeprefix("pair_")
+                        parts = pair_name.split("_", 2)
+                        if len(parts) < 2 or not all(parts[:2]):
+                            raise ValueError(
+                                f"Task '{task_name}': prep pairing {pairing!r} "
+                                "requires a pairing name with two parts."
+                            )
+                        resolution_context.update({
+                            "pair_name": pair_name,
+                            "pair_first": parts[0],
+                            "pair_second": parts[1],
+                        })
 
                 task_config = resolve_config_references(
                     task_config, resolution_context,
