@@ -50,6 +50,9 @@ class MDTSetupTests(unittest.TestCase):
             self.base = yaml.safe_load(stream)
         with (ROOT / "parm" / "config_mdt.yaml").open() as stream:
             self.mdt = yaml.safe_load(stream)
+        (self.directory / "config_mdt_var.yaml").write_text(
+            (ROOT / "parm" / "config_mdt_var.yaml").read_text()
+        )
 
     def generate(self, base, script_dir=None):
         config_path = self.directory / "base.yaml"
@@ -218,6 +221,144 @@ class MDTSetupTests(unittest.TestCase):
                     "GCAFS vs. GHCNH 10m Wind Speed",
                 )
 
+    def test_variable_lookups_use_mapping_and_preserve_unmapped_fields(self):
+        variables = yaml.safe_load(
+            (self.directory / "config_mdt_var.yaml").read_text()
+        )
+        variables["temperature_2m"]["ghcnh"] = "obs_changed"
+        variables["temperature_2m"]["gcafs"] = "model_changed"
+        variables["temperature_2m"]["ndbc"] = "other_obs"
+        variables["temperature_2m"]["gfs"] = "other_model"
+        variables["wind_10m"]["ghcnh"] = "wind_obs_changed"
+        variables["wind_10m"]["gcafs"] = "wind_model_changed"
+        (self.directory / "config_mdt_var.yaml").write_text(yaml.safe_dump(variables))
+        (self.directory / "config_mdt.yaml").write_text(yaml.safe_dump(self.mdt))
+        base = deepcopy(self.base)
+        base["task_list"] = ["mdt_analysis"]
+        groups = base["tasks"]["mdt_analysis"]["groups"]
+        groups["plots"]["pair_gcafs_ghcnh"].append("temp_vertical_profile")
+        base["tasks"]["mdt_analysis"]["variable_lookups"]["statistics"]["temp_stats"] = {
+            "variable": "temperature_2m", "observation": "ndbc", "model": "gfs",
+        }
+        self.generate(base, script_dir=self.directory)
+        output = yaml.safe_load((self.directory / "config_mdt_analysis.yaml").read_text())
+
+        for section, name, fields, expected in (
+            ("statistics", "temp_stats", ("obs_var", "mod_var"), ("other_obs", "other_model")),
+            ("plots", "temp_spatial", ("col1", "col2"), ("obs_changed", "model_changed")),
+            ("plots", "wind_scatter", ("var1", "var2"), ("wind_obs_changed", "wind_model_changed")),
+        ):
+            entry = output[section][name]
+            self.assertNotIn("variable_lookup", entry)
+            self.assertEqual(tuple(entry["kwargs"][field] for field in fields), expected)
+        self.assertEqual(output["plots"]["temp_vertical_profile"]["kwargs"]["var2"], "press")
+
+    def test_variable_lookup_rejects_missing_or_invalid_mappings(self):
+        base = deepcopy(self.base)
+        base["task_list"] = ["mdt_analysis"]
+        groups = base["tasks"]["mdt_analysis"]["groups"]
+        groups["statistics"] = {"pair_gcafs_ghcnh": ["temp_stats"]}
+        groups["plots"] = {}
+        base["tasks"]["mdt_analysis"]["variable_lookups"] = {
+            "statistics": {"temp_stats": {}},
+        }
+        path = self.directory / "config_mdt.yaml"
+        path.write_text(yaml.safe_dump(self.mdt))
+        for lookup, error in (
+            ({"variable": "missing", "observation": "ghcnh", "model": "gcafs"},
+             "unknown variable mapping 'missing'"),
+            ({"variable": "temperature_2m", "observation": "missing", "model": "gcafs"},
+             "no valid observation mapping for 'missing'"),
+            ({"variable": "temperature_2m", "observation": "ghcnh", "model": "missing"},
+             "no valid model mapping for 'missing'"),
+            ({"variable": "temperature_2m", "observation": "ghcnh"},
+             "variable_lookup requires variable, observation, and model names"),
+        ):
+            with self.subTest(lookup=lookup):
+                base["tasks"]["mdt_analysis"]["variable_lookups"]["statistics"]["temp_stats"] = lookup
+                with self.assertRaisesRegex(ValueError, error):
+                    self.generate(base, script_dir=self.directory)
+
+        base["tasks"]["mdt_analysis"]["variable_lookups"]["statistics"]["temp_stats"] = {
+            "variable": "temperature_2m", "observation": "ghcnh", "model": "gcafs",
+        }
+        mdt = deepcopy(self.mdt)
+        del mdt["statistics"]["temp_stats"]["kwargs"]["mod_var"]
+        path.write_text(yaml.safe_dump(mdt))
+        with self.assertRaisesRegex(ValueError, "requires complete variable field pairs"):
+            self.generate(base, script_dir=self.directory)
+
+        base["tasks"]["mdt_analysis"]["variable_lookups"] = {
+            "plots": {"missing": {"variable": "wind_10m", "observation": "ghcnh", "model": "gcafs"}},
+        }
+        with self.assertRaisesRegex(ValueError, "variable lookup refers to an unselected entry"):
+            self.generate(base, script_dir=self.directory)
+
+    def test_analysis_without_lookups_does_not_require_variable_file(self):
+        base = deepcopy(self.base)
+        base["task_list"] = ["mdt_analysis"]
+        del base["tasks"]["mdt_analysis"]["variable_lookups"]
+        groups = base["tasks"]["mdt_analysis"]["groups"]
+        groups["statistics"] = {}
+        groups["plots"] = {"pair_gcafs_ghcnh": ["wind_scatter"]}
+        mdt = deepcopy(self.mdt)
+        mdt["plots"]["wind_scatter"]["kwargs"].update(
+            var1="wind_speed", var2="WSPD_10maboveground",
+        )
+        (self.directory / "config_mdt.yaml").write_text(yaml.safe_dump(mdt))
+        (self.directory / "config_mdt_var.yaml").unlink()
+        self.generate(base, script_dir=self.directory)
+        output = yaml.safe_load((self.directory / "config_mdt_analysis.yaml").read_text())
+        self.assertEqual(output["plots"]["wind_scatter"]["kwargs"]["var2"], "WSPD_10maboveground")
+
+    def test_selected_placeholder_requires_variable_lookup(self):
+        for section, entry in (("statistics", "temp_stats"), ("plots", "wind_scatter")):
+            with self.subTest(section=section):
+                base = deepcopy(self.base)
+                base["task_list"] = ["mdt_analysis"]
+                task = base["tasks"]["mdt_analysis"]
+                task["groups"]["statistics"] = {}
+                task["groups"]["plots"] = {}
+                task["groups"][section] = {"pair_gcafs_ghcnh": [entry]}
+                del task["variable_lookups"]
+                with self.assertRaisesRegex(ValueError, "unresolved variable fields.*variable_lookups"):
+                    self.generate(base)
+
+    def test_added_catalogue_entries_resolve_for_selected_plots_and_statistics(self):
+        base = deepcopy(self.base)
+        base["task_list"] = ["mdt_analysis"]
+        task = base["tasks"]["mdt_analysis"]
+        task["groups"]["statistics"] = {
+            "pair_gcafs_ghcnh": ["dewpoint_stats", "pressure_stats", "uwind_stats", "vwind_stats"],
+        }
+        task["groups"]["plots"] = {"pair_gcafs_ghcnh": ["temp_taylor"]}
+        task["variable_lookups"] = {
+            "statistics": {
+                name: {"variable": variable, "observation": "era5", "model": "gcafs"}
+                for name, variable in (
+                    ("dewpoint_stats", "dewpoint"),
+                    ("pressure_stats", "pressure"),
+                    ("uwind_stats", "u_wind_10m"),
+                    ("vwind_stats", "v_wind_10m"),
+                )
+            },
+            "plots": {
+                "temp_taylor": {"variable": "temperature_2m", "observation": "ish", "model": "gfs"},
+            },
+        }
+        self.generate(base)
+        output = yaml.safe_load((self.directory / "config_mdt_analysis.yaml").read_text())
+        for name, expected in (
+            ("dewpoint_stats", ("dewpoint_temperature_2m", "DPT")),
+            ("pressure_stats", ("surface_pressure", "PRES")),
+            ("uwind_stats", ("u_wind_10m", "UGRD")),
+            ("vwind_stats", ("v_wind_10m", "VGRD")),
+        ):
+            kwargs = output["statistics"][name]["kwargs"]
+            self.assertEqual((kwargs["obs_var"], kwargs["mod_var"]), expected)
+        kwargs = output["plots"]["temp_taylor"]["kwargs"]
+        self.assertEqual((kwargs["col1"], kwargs["col2"]), ("t2m", "TMP_2maboveground"))
+
     def test_pairing_assignments_fill_statistics_and_plot_inputs(self):
         first = "pair_gcafs_ghcnh"
         second = "pair_gcafs_ghcnh_2"
@@ -293,6 +434,11 @@ class MDTSetupTests(unittest.TestCase):
 
         groups["statistics"] = ["temp_stats"]
         groups["plots"] = []
+        lookups = base["tasks"]["mdt_analysis"]["variable_lookups"]
+        original_lookups = deepcopy(lookups)
+        base["tasks"]["mdt_analysis"]["variable_lookups"] = {
+            "statistics": {"temp_stats": original_lookups["statistics"]["temp_stats"]},
+        }
         self.generate(base, script_dir=self.directory)
         output = yaml.safe_load((self.directory / "config_mdt_analysis.yaml").read_text())
         self.assertEqual(output["statistics"]["temp_stats"]["input"], "old_pairing")
@@ -302,12 +448,19 @@ class MDTSetupTests(unittest.TestCase):
         )
 
         groups["statistics"] = ["dewpoint_stats"]
+        base["tasks"]["mdt_analysis"]["variable_lookups"] = {
+            "statistics": {"dewpoint_stats": original_lookups["statistics"]["dewpoint_stats"]},
+        }
         with self.assertRaisesRegex(ValueError, "requires a pairing input for its savename"):
             self.generate(base, script_dir=self.directory)
 
     def test_plot_title_pair_names_require_two_parts(self):
         base = deepcopy(self.base)
         base["task_list"] = ["mdt_analysis"]
+        lookups = base["tasks"]["mdt_analysis"]["variable_lookups"]
+        base["tasks"]["mdt_analysis"]["variable_lookups"] = {
+            "plots": {"temp_spatial": lookups["plots"]["temp_spatial"]},
+        }
         base["tasks"]["mdt_analysis"]["groups"] = {"plots": ["temp_spatial"]}
         mdt = deepcopy(self.mdt)
         plot = mdt["plots"]["temp_spatial"]
@@ -334,6 +487,10 @@ class MDTSetupTests(unittest.TestCase):
     def test_plot_title_ignores_full_pair_info(self):
         base = deepcopy(self.base)
         base["task_list"] = ["mdt_analysis"]
+        lookups = base["tasks"]["mdt_analysis"]["variable_lookups"]
+        base["tasks"]["mdt_analysis"]["variable_lookups"] = {
+            "plots": {"temp_spatial": lookups["plots"]["temp_spatial"]},
+        }
         base["tasks"]["mdt_analysis"]["groups"] = {"plots": ["temp_spatial"]}
         mdt = deepcopy(self.mdt)
         mdt["plots"]["temp_spatial"]["input"] = "pair_gfs_ishlite_t10m_extra"

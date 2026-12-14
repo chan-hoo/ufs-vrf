@@ -38,6 +38,14 @@ tasks:
         pair_gcafs_ghcnh: [temp_stats, dewpoint_stats, wind_stats]
       plots:
         pair_gcafs_ghcnh: [temp_spatial, wind_scatter]
+    variable_lookups:
+      statistics:
+        temp_stats: {variable: temperature_2m, observation: ghcnh, model: gcafs}
+        dewpoint_stats: {variable: dewpoint, observation: ghcnh, model: gcafs}
+        wind_stats: {variable: wind_10m, observation: ghcnh, model: gcafs}
+      plots:
+        temp_spatial: {variable: temperature_2m, observation: ghcnh, model: gcafs}
+        wind_scatter: {variable: wind_10m, observation: ghcnh, model: gcafs}
     hpc:
       memory_per_node: null
       nprocs: 4

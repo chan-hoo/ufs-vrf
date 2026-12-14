@@ -123,6 +123,7 @@ The main configuration files are:
 - `config_base.yaml`: Define the basic configuration parameters.
 - `config_platform.yaml`: Define the platform-specific configuration parameters.
 - `config_mdt.yaml`: Define the sections and named entries used by MDT tasks.
+- `config_mdt_var.yaml`: Map variable names to their model and observation names.
 
 Before proceeding, review the `account`, `exp_case_name`, and `platform` parameters.
 
@@ -156,6 +157,30 @@ Lists of pairing mappings are also supported, as is the compact form
 `pair_one:[temp_stats, dewpoint_stats]` (alone or in a list). Existing lists
 of entry names remain supported but require a non-null `input` in each selected
 `config_mdt.yaml` entry. Pairing assignments fill or override that `input`.
+
+An MDT task can use `variable_lookups` in `config_base.yaml` to fill variable
+fields from `config_mdt_var.yaml` during setup:
+
+```yaml
+tasks:
+  mdt_analysis:
+    variable_lookups:
+      statistics:
+        temp_stats: {variable: temperature_2m, observation: ghcnh, model: gcafs}
+      plots:
+        temp_spatial: {variable: temperature_2m, observation: ghcnh, model: gcafs}
+```
+
+Setup fills `obs_var`/`mod_var` for statistics, or `var1`/`var2` and
+`col1`/`col2` for plots. The entries must be selected by the task, and each
+field pair must exist in the entry's `kwargs`. Entries with null variable fields
+require a lookup; setup reports an error if one is missing. Entries with
+explicit values, including plot coordinates such as profile `var2`, remain
+unchanged unless a lookup is provided. Lookups explicitly name the observation
+and model; setup does not infer them from the assigned pairing. Update the
+lookup when changing an entry to use another pairing, and define the names in
+`config_mdt_var.yaml`. Derived wind-component mappings for point observations
+require both wind speed and direction.
 
 In a statistics or plot `kwargs.savename`, use `{{ pair_name }}` for the
 input pairing name without its leading `pair_` (if present), and

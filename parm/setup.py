@@ -220,6 +220,78 @@ def resolve_config_references(value: Any, context: dict[str, Any]) -> Any:
     return resolve(value)
 
 
+def resolve_mdt_variables(
+    task_config: dict, lookups: Any, variable_path: Path, task_name: str,
+) -> None:
+    """Resolve explicitly configured statistics and plot variable names."""
+    if not isinstance(lookups, dict):
+        raise ValueError(f"Task '{task_name}': variable_lookups must be a mapping.")
+    variables = None
+    for section, entries in lookups.items():
+        if section not in ("statistics", "plots") or not isinstance(entries, dict):
+            raise ValueError(
+                f"Task '{task_name}': variable_lookups must map statistics or plots to entries."
+            )
+        for name, lookup in entries.items():
+            context = f"Task '{task_name}': {section} entry {name!r}"
+            item = task_config.get(section, {}).get(name)
+            if not isinstance(item, dict):
+                raise ValueError(f"{context}: variable lookup refers to an unselected entry.")
+            if (
+                not isinstance(lookup, dict)
+                or set(lookup) != {"variable", "observation", "model"}
+                or not all(isinstance(value, str) and value.strip() for value in lookup.values())
+            ):
+                raise ValueError(f"{context}: variable_lookup requires variable, observation, and model names.")
+
+            if variables is None:
+                with variable_path.open("r", encoding="utf-8") as stream:
+                    variables = yaml.safe_load(stream)
+                if not isinstance(variables, dict):
+                    raise ValueError(f"{variable_path} must contain a mapping.")
+
+            variable_name = lookup["variable"]
+            mapping = variables.get(variable_name)
+            if not isinstance(mapping, dict):
+                raise ValueError(f"{context}: unknown variable mapping {variable_name!r} in {variable_path}.")
+            values = []
+            for role in ("observation", "model"):
+                source = lookup[role]
+                value = mapping.get(source)
+                if not isinstance(value, str) or not value.strip():
+                    raise ValueError(
+                        f"{context}: variable {variable_name!r} has no valid "
+                        f"{role} mapping for {source!r} in {variable_path}."
+                    )
+                values.append(value)
+
+            kwargs = item.get("kwargs")
+            if not isinstance(kwargs, dict):
+                raise ValueError(f"{context}: variable_lookup requires a kwargs mapping.")
+            pairs = (("obs_var", "mod_var"),) if section == "statistics" else (
+                ("var1", "var2"), ("col1", "col2"),
+            )
+            selected = [pair for pair in pairs if any(field in kwargs for field in pair)]
+            if not selected or any(not all(field in kwargs for field in pair) for pair in selected):
+                raise ValueError(f"{context}: variable_lookup requires complete variable field pairs in kwargs.")
+            for first, second in selected:
+                kwargs[first], kwargs[second] = values
+
+    for section, fields in (
+        ("statistics", ("obs_var", "mod_var")),
+        ("plots", ("var1", "var2", "col1", "col2")),
+    ):
+        for name, item in task_config.get(section, {}).items():
+            if not isinstance(item, dict) or not isinstance(item.get("kwargs"), dict):
+                continue
+            missing = [field for field in fields if field in item["kwargs"] and item["kwargs"][field] is None]
+            if missing:
+                raise ValueError(
+                    f"Task '{task_name}': {section} entry {name!r} has unresolved "
+                    f"variable fields {missing}; specify variable_lookups in config_base.yaml."
+                )
+
+
 REQUIRED_NCO_VARS = (
     "envir", "KEEPDATA", "model_ver", "NET", "RUN", "OPS_PATH",
 )
@@ -1454,6 +1526,10 @@ class ConfigGenerator:
                                 if "end_date" in kwargs:
                                     kwargs["end_date"] = stop_date_formatted
 
+                resolve_mdt_variables(
+                    task_config, task_definition.get("variable_lookups", {}),
+                    self.script_dir / "config_mdt_var.yaml", task_name,
+                )
                 for section in ("statistics", "plots"):
                     for group_key, item in task_config.get(section, {}).items():
                         if not isinstance(item, dict) or not isinstance(item.get("kwargs"), dict):
