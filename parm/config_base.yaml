@@ -1,10 +1,10 @@
 app:
   account: epic
-  exp_case_name: test_mdt_gcafs
+  exp_case_name: test_mdt_gcafs_era5
   forecast_type: gcafs
-  platform: ursa
+  platform: gaea-c6
   run_type: ctest
-  workflow_manager: ecflow
+  workflow_manager: None
 nco_vars:
   COMINgcafs: '{{ HOMEufsvrf }}/fix/data_{{ app.platform }}/ctest/gcafs/forecast'
   envir: test
@@ -22,7 +22,7 @@ task_list:
 tasks:
   mdt_prep:
     groups:
-      data: [gcafs_met, ghcnh_obs]
+      data: [gcafs_met, era5_obs]
       prep: [store_dir, summary_file]
     hpc:
       memory_per_node: null
@@ -31,21 +31,22 @@ tasks:
     external_data: true
   mdt_analysis:
     groups:
-      data: [gcafs_met, ghcnh_obs]
+      data: [gcafs_met, era5_obs]
       prep: [store_dir, summary_file]
-      pairing: [pair_gcafs_ghcnh]
+      pairing: [pair_gcafs_era5]
       statistics:
-        pair_gcafs_ghcnh: [temp_stats, dewpoint_stats, wind_stats]
+        pair_gcafs_era5: [temp_stats, dewpoint_stats, uwind_stats, vwind_stats, pressure_stats]
       plots:
-        pair_gcafs_ghcnh: [temp_spatial, wind_scatter]
-    variable_lookups:
+        pair_gcafs_era5: [temp_spatial]
+    variable_lookups: # variables can be found in config_mdt_var.yaml
       statistics:
-        temp_stats: {variable: temperature_2m, observation: ghcnh, model: gcafs}
-        dewpoint_stats: {variable: dewpoint, observation: ghcnh, model: gcafs}
-        wind_stats: {variable: wind_10m, observation: ghcnh, model: gcafs}
+        temp_stats: {variable: temperature_2m, observation: era5, model: gcafs}
+        dewpoint_stats: {variable: dewpoint, observation: era5, model: gcafs}
+        uwind_stats: {variable: u_wind_10m, observation: era5, model: gcafs}
+        vwind_stats: {variable: v_wind_10m, observation: era5, model: gcafs}
+        pressure_stats: {variable: pressure, observation: era5, model: gcafs}
       plots:
-        temp_spatial: {variable: temperature_2m, observation: ghcnh, model: gcafs}
-        wind_scatter: {variable: wind_10m, observation: ghcnh, model: gcafs}
+        temp_spatial: {variable: temperature_2m, observation: era5, model: gcafs}
     hpc:
       memory_per_node: null
       nprocs: 4
