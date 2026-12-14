@@ -2,7 +2,7 @@ app:
   account: epic
   exp_case_name: test_mdt_gcafs
   forecast_type: gcafs
-  platform: gaea-c6
+  platform: ursa
   run_type: ctest
   workflow_manager: ecflow
 nco_vars:
