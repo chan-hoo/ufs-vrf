@@ -338,7 +338,7 @@ data:
 
 prep:
   store_dir: ./zarr_stores
-  summary_file: prep_summary_ghcnh.json
+  summary_file: "prep_summary_{{ pair_second | lower }}.json"
 
 pairing:
   pair_aer_multi:
