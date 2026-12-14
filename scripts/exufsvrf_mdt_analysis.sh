@@ -54,6 +54,10 @@ if [[ $err != 0 ]]; then
 fi
 
 # Copy result files/directories to COMOUT.
-cpreq "${DATA}"/*.md "${COMOUT}/."
-cpreq "${DATA}"/*.png "${COMOUT}/."
+if [[ -n $(compgen -G "${DATA}/*.md") ]]; then
+  cpreq "${DATA}"/*.md "${COMOUT}/."
+fi
+if [[ -n $(compgen -G "${DATA}/*.png") ]]; then
+  cpreq "${DATA}"/*.png "${COMOUT}/."
+fi
 
