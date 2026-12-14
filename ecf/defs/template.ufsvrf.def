@@ -1,6 +1,7 @@
 suite {{ exp_case_name }}
     family cycle
-        repeat date YMD {{ yyyymmdd_first }} {{ yyyymmdd_last }} {{ date_cycle_freq_day }}
+        # repeat date YMD {{ yyyymmdd_first }} {{ yyyymmdd_last }} {{ date_cycle_freq_day }}
+        edit YMD {{ yyyymmdd_first }}
 {% if sched == "slurm" %}
         edit ECF_JOB_CMD "sbatch %ECF_JOB%"
 {% elif sched == "pbspro" %}
