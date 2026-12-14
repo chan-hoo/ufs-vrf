@@ -1,0 +1,58 @@
+aod_550:
+  gcafs: totAOD550
+  gefs: totAOD550
+  aeronet: aod_550nm
+
+aod_551:
+  gcafs: totAOD550
+  gefs: totAOD550
+  aeronet: aod_551nm
+
+aod_mean:
+  gcafs: totAOD550
+  gefs: totAOD550
+  aeronet: total_aod_mean
+
+dewpoint:
+  gcafs: DPT
+  ghcnh: dew_point_temperature
+  ish: dew_pt_temp
+  ndbc: dew_point_temperature
+
+lwdown:
+  gcafs: DLWRF
+  surfrad: dw_ir
+
+pm25:
+  gcafs: tot_pm25_param193
+  openaq: pm25_ugm3
+
+pressure:
+  gcafs: PRES
+  ndbc: air_pressure
+
+sst:
+  gcafs: TMP
+  ghrsst: sea_surface_temperature
+
+swdown:
+  gcafs: DSWRF
+  surfrad: ghi
+
+temperature:
+  gfs: temperature
+  igra: temp
+
+temperature_2m:
+  gcafs: TMP
+  gfs: TMP_2maboveground
+  ghcnh: temperature
+  era5: temperature_2m
+  ish: temp
+  ndbc: air_temperature
+
+wind_10m:
+  gcafs: WSPD_10maboveground
+  ghcnh: wind_speed
+  ish: ws
+  ndbc: wind_speed
