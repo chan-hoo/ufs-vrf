@@ -201,6 +201,9 @@ MDT templates can reference resolved `nco_vars` directly, such as
 `{{ COMINgcafs }}`, along with `{{ HOMEufsvrf }}` and `{{ app.platform }}`.
 For MDT tasks containing a `data` section, `{{ hh }}` is the two-digit hour
 from `common.cycles.start`.
+Setup fills `dates` in data `options` or `kwargs` with the cycle-date list.
+For `kwargs.start_date` and `kwargs.end_date`, it uses the configured cycle
+start and stop dates. These fields require both cycle bounds.
 
 Setup also writes the selected platform's `run_cmd` to `config_common.yaml`.
 For `mdt_analysis`, it writes `nprocs_mdt_analysis` from that task's

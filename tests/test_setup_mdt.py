@@ -100,7 +100,13 @@ class MDTSetupTests(unittest.TestCase):
                         output["data"]["gcafs_met"]["kwargs"]["files"], [expected],
                     )
 
-    def test_mdt_options_dates_follow_cycles(self):
+    def test_mdt_dates_follow_cycles(self):
+        names = [
+            "gefs_aer", "gefs_ctrl", "gfs_temp", "gfs_t2m", "gfs_wind10m",
+            "icap_mme_model", "igra2_obs", "ish_lite_obs",
+            "era5_obs", "ghcnh_obs", "ghrsst_obs", "ish_obs", "openaq_pm25", "surfrad_obs",
+            "gefs_aod", "aeronet_obs",
+        ]
         for start, stop, step, expected in (
             ("2026-05-01T12:00:00", "2026-05-07T12:00:00", 1,
              [f"2026-05-0{day}" for day in range(1, 8)]),
@@ -112,13 +118,24 @@ class MDTSetupTests(unittest.TestCase):
             with self.subTest(start=start, stop=stop, step=step):
                 base = deepcopy(self.base)
                 base["task_list"] = ["mdt_prep", "mdt_analysis"]
+                for task in base["task_list"]:
+                    base["tasks"][task]["groups"] = {"data": names}
+                    base["tasks"][task].pop("variable_lookups", None)
                 base["common"]["cycles"] = {"start": start, "stop": stop, "step": step}
                 self.generate(base)
                 for task in base["task_list"]:
                     output = yaml.safe_load(
                         (self.directory / f"config_{task}.yaml").read_text()
                     )
-                    self.assertEqual(output["data"]["ghcnh_obs"]["options"]["dates"], expected)
+                    for name in names:
+                        item = output["data"][name]
+                        fields = item.get("options", item.get("kwargs"))
+                        with self.subTest(task=task, name=name):
+                            if "dates" in fields:
+                                self.assertEqual(fields["dates"], expected)
+                            else:
+                                self.assertEqual(fields["start_date"], str(start)[:10])
+                                self.assertEqual(fields["end_date"], str(stop)[:10])
 
     def test_mdt_file_patterns_follow_cycles(self):
         cases = (
@@ -188,6 +205,36 @@ class MDTSetupTests(unittest.TestCase):
         del base["common"]["cycles"]["stop"]
         with self.assertRaisesRegex(ValueError, "common.cycles.stop"):
             self.generate(base, script_dir=self.directory)
+
+    def test_all_gcafs_file_paths_follow_cycle_dates_and_hour(self):
+        base = deepcopy(self.base)
+        base["task_list"] = ["mdt_prep"]
+        names = ["gcafs_aod", "gcafs_aer", "gcafs_met", "gcafs_pm25", "gcafs_sflux", "gcafs_sst"]
+        base["tasks"]["mdt_prep"]["groups"] = {"data": names}
+        base["nco_vars"]["COMINgcafs"] = "{{ HOMEufsvrf }}/forecast data"
+        base["common"]["cycles"] = {
+            "start": "2026-05-28T06:00:00",
+            "stop": "2026-06-03T06:00:00",
+            "step": 2,
+        }
+        self.generate(base)
+        output = yaml.safe_load((self.directory / "config_mdt_prep.yaml").read_text())
+        dates = ["20260528", "20260530", "2026060[13]"]
+        root = f"{ROOT}/forecast data"
+        suffixes = {
+            "gcafs_aod": ("gefs", ["chem/pgrb2ap25/*.grib2"]),
+            "gcafs_aer": ("gcafs", ["model/atmos/master/gcafs.t06z.master.f00[06].grib2"]),
+            "gcafs_met": ("gcafs", ["products/atmos/grib2/1p00/gcafs.t06z.flux.1p00.f0[012]*.grib2"]),
+            "gcafs_pm25": ("gcafs", ["model/atmos/master/gcafs.t06z.master.f*.grib2"]),
+            "gcafs_sflux": ("gcafs", ["model/atmos/master/gcafs.t06z.sflux.f0[012]*.grib2"]),
+            "gcafs_sst": ("gcafs", ["model/atmos/grib2/master/gcafs.t06z.sflux.f0[012]*.grib2"]),
+        }
+        for name, (directory, patterns) in suffixes.items():
+            with self.subTest(name=name):
+                self.assertEqual(
+                    output["data"][name]["kwargs"]["files"],
+                    [f"{root}/{directory}.{day}/06/{pattern}" for pattern in patterns for day in dates],
+                )
 
     def test_default_and_sample_analysis_inputs_follow_pairing(self):
         sample_path = ROOT / "parm" / "config_samples" / "config_base_mdt_gcafs_ctest.yaml"
@@ -547,6 +594,16 @@ class MDTSetupTests(unittest.TestCase):
                 with self.assertRaisesRegex((ValueError, TypeError), error):
                     self.generate(base)
 
+    def test_mdt_kwargs_dates_reject_missing_cycle_stop(self):
+        for name in ("gefs_aer", "aeronet_obs"):
+            with self.subTest(name=name):
+                base = deepcopy(self.base)
+                base["task_list"] = ["mdt_prep"]
+                base["tasks"]["mdt_prep"]["groups"] = {"data": [name]}
+                base["common"]["cycles"] = {"start": "2026-05-01", "step": 1}
+                with self.assertRaisesRegex(ValueError, "common.cycles.stop"):
+                    self.generate(base)
+
     def test_common_contains_selected_launcher_and_analysis_processes(self):
         base = deepcopy(self.base)
         base["task_list"] = ["mdt_analysis"]
@@ -795,7 +852,12 @@ class MDTSetupTests(unittest.TestCase):
         base["tasks"]["mdt_new"] = {"groups": {"data": ["gcafs_aod"]}}
         self.generate(base)
         output = yaml.safe_load((self.directory / "config_mdt_new.yaml").read_text())
-        self.assertEqual(output, {"data": {"gcafs_aod": self.mdt["data"]["gcafs_aod"]}})
+        expected = deepcopy(self.mdt["data"]["gcafs_aod"])
+        expected["kwargs"]["files"] = [
+            f"{ROOT}/fix/data_{base['app']['platform']}/ctest/gcafs/forecast"
+            "/gefs.2026050[1-7]/12/chem/pgrb2ap25/*.grib2",
+        ]
+        self.assertEqual(output, {"data": {"gcafs_aod": expected}})
 
         for groups, error in (
             (["data"], "'groups' must be a mapping"),

@@ -1480,17 +1480,29 @@ class ConfigGenerator:
                     start_date_str = cycles.get("start")
                     stop_date_str = cycles.get("stop")
 
-                    date_options = [
-                        item["options"]
+                    date_lists = [
+                        item[field]
                         for item in task_config["data"].values()
                         if isinstance(item, dict)
-                        and isinstance(item.get("options"), dict)
-                        and "dates" in item["options"]
+                        for field in ("options", "kwargs")
+                        if isinstance(item.get(field), dict) and "dates" in item[field]
                     ]
-                    if date_options:
+                    date_ranges = [
+                        item["kwargs"]
+                        for item in task_config["data"].values()
+                        if isinstance(item, dict)
+                        and isinstance(item.get("kwargs"), dict)
+                        and ("start_date" in item["kwargs"] or "end_date" in item["kwargs"])
+                    ]
+                    if date_lists or date_ranges:
                         dates = mdt_cycle_dates(cycles)
-                        for options in date_options:
-                            options["dates"] = dates.copy()
+                        for fields in date_lists:
+                            fields["dates"] = dates.copy()
+                        for fields in date_ranges:
+                            if "start_date" in fields:
+                                fields["start_date"] = dates[0]
+                            if "end_date" in fields:
+                                fields["end_date"] = datetime.fromisoformat(str(stop_date_str)).date().isoformat()
 
                     for item in task_config["data"].values():
                         if isinstance(item, dict) and isinstance(item.get("kwargs"), dict):
@@ -1505,26 +1517,6 @@ class ConfigGenerator:
                         else:
                             start_dt = start_date_str
                         resolution_context["hh"] = start_dt.strftime("%H")
-                        start_date_formatted = start_dt.strftime("%Y-%m-%d")
-                        stop_date_formatted = start_date_formatted
-                        
-                        if stop_date_str and stop_date_str != start_date_str:
-                            if isinstance(stop_date_str, str):
-                                stop_dt = datetime.fromisoformat(str(stop_date_str))
-                            else:
-                                stop_dt = stop_date_str
-                            stop_date_formatted = stop_dt.strftime("%Y-%m-%d")
-                        
-                        # Populate dates in all data items
-                        for data_name, data_item in task_config["data"].items():
-                            if isinstance(data_item, dict) and "kwargs" in data_item:
-                                kwargs = data_item["kwargs"]
-                                if "dates" in kwargs:
-                                    kwargs["dates"] = start_date_formatted
-                                if "start_date" in kwargs:
-                                    kwargs["start_date"] = start_date_formatted
-                                if "end_date" in kwargs:
-                                    kwargs["end_date"] = stop_date_formatted
 
                 resolve_mdt_variables(
                     task_config, task_definition.get("variable_lookups", {}),
