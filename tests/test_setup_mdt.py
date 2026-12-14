@@ -24,6 +24,8 @@ class MDTSetupTests(unittest.TestCase):
         env = setup.Environment(loader=setup.FileSystemLoader(ROOT / "parm" / "templates"))
         template = env.get_template("template.jobcard_task")
         for task, environment in (
+            ("mdt_prep", "mdt"),
+            ("mdt_analysis", "mdt"),
             ("mdt_aod", "mdt"),
             ("mdt_temp", "mdt"),
             ("mdt_wind", "mdt"),
@@ -576,7 +578,7 @@ class MDTSetupTests(unittest.TestCase):
         generator.load_config_platform()
         common = generator.build_task_config("common", ["config_common"])
         self.assertEqual(common["run_cmd"], "srun")
-        self.assertEqual(common["nprocs_mdt_analysis"], 1)
+        self.assertEqual(common["nprocs_mdt_analysis"], 4)
         self.assertIs(common["task_mdt_prep"], True)
 
     def test_analysis_uses_common_launcher_and_processes(self):
@@ -597,7 +599,9 @@ class MDTSetupTests(unittest.TestCase):
             "cpreq": 'cp "$@"',
             "srun": (
                 'printf "%s\\n" "$@" > "$LAUNCH_ARGS"\n'
-                'printf "%s\\n" "$CARTOPY_DATA_DIR" > "$CARTOPY_PATH"'
+                'printf "%s\\n" "$CARTOPY_DATA_DIR" > "$CARTOPY_PATH"\n'
+                'printf "statistics\\n" > "$DATA/results.md"\n'
+                'printf "plot\\n" > "$DATA/results.png"'
             ),
             "err_chk": "exit 0",
             "err_exit": 'echo "$@" >&2; exit 1',
@@ -615,11 +619,13 @@ class MDTSetupTests(unittest.TestCase):
             "LAUNCH_ARGS": str(self.directory / "launch_args"),
             "CONDA_PREFIX": str(self.directory / "mdt environment"),
             "COMIN": str(self.directory / "com in"),
+            "COMOUT": str(self.directory / "com out"),
             "FIXufsvrf": str(self.directory / "fix"),
             "CARTOPY_PATH": str(self.directory / "cartopy_path"),
         }
         natural_earth = self.directory / "fix" / "data_ursa" / "NaturalEarth"
         natural_earth.mkdir(parents=True)
+        Path(env["COMOUT"]).mkdir()
         prestaged = (
             self.directory / "fix" / "data_ursa" / "ctest"
             / base["app"]["forecast_type"] / "mdt_zarr" / "zarr_stores"
@@ -647,6 +653,8 @@ class MDTSetupTests(unittest.TestCase):
         self.assertEqual(
             (self.directory / "cartopy_path").read_text().strip(), str(natural_earth),
         )
+        self.assertEqual((Path(env["COMOUT"]) / "results.md").read_text(), "statistics\n")
+        self.assertEqual((Path(env["COMOUT"]) / "results.png").read_text(), "plot\n")
 
         (self.directory / "launch_args").unlink()
         for field, value, error in (
@@ -701,7 +709,7 @@ class MDTSetupTests(unittest.TestCase):
     def test_mdt_file_path_templates(self):
         template = "{{ HOMEufsvrf }}/fix/data_{{ app.platform }}/ctest/gefs*/{{ hh }}/chem/pgrb2ap25/*.grib2"
         mdt = deepcopy(self.mdt)
-        mdt["data"]["gcafs_model"]["kwargs"]["files"] = template
+        mdt["data"]["gcafs_aod"]["kwargs"]["files"] = template
         mdt_path = self.directory / "config_mdt.yaml"
         mdt_path.write_text(yaml.safe_dump(mdt))
 
@@ -713,30 +721,31 @@ class MDTSetupTests(unittest.TestCase):
             with self.subTest(start=start, platform=platform):
                 base = deepcopy(self.base)
                 base["app"]["platform"] = platform
-                base["task_list"] = ["mdt_aod"]
+                base["task_list"] = ["mdt_prep"]
+                base["tasks"]["mdt_prep"]["groups"] = {"data": ["gcafs_aod", "gefs_aod"]}
                 base["common"]["cycles"]["start"] = start
                 base["common"]["cycles"]["stop"] = "2023-01-02T18:00:00"
                 generator = self.generate(base, script_dir=self.directory)
                 output = yaml.safe_load(
-                    (self.directory / "config_mdt_aod.yaml").read_text()
+                    (self.directory / "config_mdt_prep.yaml").read_text()
                 )
-                kwargs = output["data"]["gcafs_model"]["kwargs"]
+                kwargs = output["data"]["gcafs_aod"]["kwargs"]
                 self.assertEqual(
                     kwargs["files"],
                     f"{generator.repo_dir}/fix/data_{platform}/ctest/gefs*/{hour}/chem/pgrb2ap25/*.grib2",
                 )
-                self.assertEqual(kwargs["filters"], mdt["data"]["gcafs_model"]["kwargs"]["filters"])
-                self.assertEqual(output["data"]["gefs_model"]["kwargs"]["start_date"], "2023-01-01")
-                self.assertEqual(output["data"]["gefs_model"]["kwargs"]["end_date"], "2023-01-02")
+                self.assertEqual(kwargs["filters"], mdt["data"]["gcafs_aod"]["kwargs"]["filters"])
+                self.assertEqual(output["data"]["gefs_aod"]["kwargs"]["start_date"], "2023-01-01")
+                self.assertEqual(output["data"]["gefs_aod"]["kwargs"]["end_date"], "2023-01-02")
 
         self.assertEqual(
-            yaml.safe_load(mdt_path.read_text())["data"]["gcafs_model"]["kwargs"]["files"],
+            yaml.safe_load(mdt_path.read_text())["data"]["gcafs_aod"]["kwargs"]["files"],
             template,
         )
 
     def test_sample_task_leadtimes_and_postprocessing(self):
         cases = (
-            ("config_base_hrrrcast_hrrr_ctest.yaml", {"start": 0, "end": 6, "step": 1}),
+            ("config_base_hrrrcast_hrrr_ctest.yaml", {"start": 0, "end": 6, "step": 3}),
             ("config_base_eagle_gfs_ctest.yaml", {"start": 6, "end": 24, "step": 6}),
         )
         for filename, expected in cases:
@@ -762,41 +771,40 @@ class MDTSetupTests(unittest.TestCase):
         self.assertEqual(grid["leadtimes"], {"start": 6, "end": 24, "step": 6})
 
     def test_selected_mdt_sections_and_existing_task(self):
-        base = deepcopy(self.base)
-        base["task_list"] = ["vx_grid2grid", "mdt_tmp", "mdt_wind", "mdt_aod"]
+        sample = ROOT / "parm" / "config_samples" / "config_base_hrrrcast_hrrr_ctest.yaml"
+        base = yaml.safe_load(sample.read_text())
+        base["tasks"]["mdt_prep"] = deepcopy(self.base["tasks"]["mdt_prep"])
+        base["nco_vars"]["COMINgcafs"] = self.base["nco_vars"]["COMINgcafs"]
+        base["task_list"] = ["vx_grid2grid", "mdt_prep"]
         self.generate(base)
-
-        for task in base["task_list"][1:]:
-            output = yaml.safe_load((self.directory / f"config_{task}.yaml").read_text())
-            expected = {
-                section: {name: self.mdt[section][name] for name in names}
-                for section, names in base["tasks"][task]["groups"].items()
-            }
-            self.assertEqual(output, expected)
 
         existing = yaml.safe_load((self.directory / "config_vx_grid2grid.yaml").read_text())
         self.assertEqual(existing["ncdiffs"], base["vx_grid2grid"]["ncdiffs"])
         self.assertIn("variables", existing)
 
-        wind = yaml.safe_load((self.directory / "config_mdt_wind.yaml").read_text())
-        self.assertEqual(wind["plots"]["conditional_quantile_wind"]["kwargs"]["obs_col"], "ws")
-        self.assertEqual(wind["plots"]["spatial_bias_wind"]["kwargs"]["col1"], "ws")
-        self.assertEqual(self.mdt["plots"]["conditional_quantile_temp"]["kwargs"]["obs_col"], "t2m")
-        self.assertEqual(self.mdt["plots"]["spatial_bias"]["kwargs"]["col1"], "t2m")
+        output = yaml.safe_load((self.directory / "config_mdt_prep.yaml").read_text())
+        self.assertEqual(set(output), {"data", "prep"})
+        self.assertEqual(set(output["data"]), {"gcafs_met", "ghcnh_obs"})
+        self.assertEqual(output["prep"], self.mdt["prep"])
+        self.assertEqual(
+            output["data"]["gcafs_met"]["kwargs"]["filters"],
+            self.mdt["data"]["gcafs_met"]["kwargs"]["filters"],
+        )
+        self.assertEqual(output["data"]["ghcnh_obs"]["options"]["dates"], ["2026-11-04"])
 
     def test_new_mdt_task_and_invalid_references(self):
         base = deepcopy(self.base)
         base["task_list"] = ["mdt_new"]
-        base["tasks"]["mdt_new"] = {"groups": {"data": ["gfs_model"]}}
+        base["tasks"]["mdt_new"] = {"groups": {"data": ["gcafs_aod"]}}
         self.generate(base)
         output = yaml.safe_load((self.directory / "config_mdt_new.yaml").read_text())
-        self.assertEqual(output, {"data": {"gfs_model": self.mdt["data"]["gfs_model"]}})
+        self.assertEqual(output, {"data": {"gcafs_aod": self.mdt["data"]["gcafs_aod"]}})
 
         for groups, error in (
             (["data"], "'groups' must be a mapping"),
             ({"unknown": ["x"]}, "unknown MDT section"),
             ({"data": ["missing"]}, "unknown data entries"),
-            ({"data": "gfs_model"}, "invalid names"),
+            ({"data": "gcafs_aod"}, "invalid names"),
         ):
             with self.subTest(groups=groups):
                 base["tasks"]["mdt_new"]["groups"] = groups
@@ -804,11 +812,13 @@ class MDTSetupTests(unittest.TestCase):
                     self.generate(base)
 
     def test_mdt_file_is_required_only_for_mdt_tasks(self):
-        base = deepcopy(self.base)
+        sample = ROOT / "parm" / "config_samples" / "config_base_hrrrcast_hrrr_ctest.yaml"
+        base = yaml.safe_load(sample.read_text())
+        base["tasks"]["mdt_prep"] = deepcopy(self.base["tasks"]["mdt_prep"])
         base["task_list"] = ["vx_grid2grid"]
         self.generate(base, script_dir=self.directory)
 
-        base["task_list"] = ["mdt_tmp"]
+        base["task_list"] = ["mdt_prep"]
         with self.assertRaises(FileNotFoundError):
             self.generate(base, script_dir=self.directory)
 
