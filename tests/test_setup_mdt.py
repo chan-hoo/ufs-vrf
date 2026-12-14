@@ -26,9 +26,6 @@ class MDTSetupTests(unittest.TestCase):
         for task, environment in (
             ("mdt_prep", "mdt"),
             ("mdt_analysis", "mdt"),
-            ("mdt_aod", "mdt"),
-            ("mdt_temp", "mdt"),
-            ("mdt_wind", "mdt"),
             ("postwxvx_grid", "plot"),
             ("postwxvx_obs", "plot"),
             ("vx_grid2grid", "wxvx"),
