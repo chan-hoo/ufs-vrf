@@ -156,6 +156,9 @@ class MDTSetupTests(unittest.TestCase):
         )
 
     def test_prep_summary_resolves_pair_second(self):
+        mdt = deepcopy(self.mdt)
+        mdt["prep"]["summary_file"] = "prep_summary_{{ pair_second | lower }}.json"
+        (self.directory / "config_mdt.yaml").write_text(yaml.safe_dump(mdt))
         for data, expected in (
             (["gcafs_met", "era5_obs"], "prep_summary_era5.json"),
             (["gcafs_sflux", "surfrad_obs"], "prep_summary_surfrad.json"),
@@ -167,11 +170,28 @@ class MDTSetupTests(unittest.TestCase):
                     "data": data,
                     "prep": ["store_dir", "summary_file"],
                 }
-                self.generate(base)
+                self.generate(base, script_dir=self.directory)
                 output = yaml.safe_load(
                     (self.directory / "config_mdt_prep.yaml").read_text()
                 )
                 self.assertEqual(output["prep"]["summary_file"], expected)
+
+    def test_prep_summary_uses_truth_obs_model_without_pairing(self):
+        base = deepcopy(self.base)
+        base["app"]["truth_obs_model"] = "OpenAQ"
+        base["task_list"] = ["mdt_prep", "mdt_analysis"]
+        for task in base["task_list"]:
+            base["tasks"][task]["groups"] = {
+                "data": ["gcafs_pm25", "openaq_pm25"],
+                "prep": ["store_dir", "summary_file"],
+            }
+            base["tasks"][task].pop("variable_lookups", None)
+        self.generate(base)
+        for task in base["task_list"]:
+            output = yaml.safe_load(
+                (self.directory / f"config_{task}.yaml").read_text()
+            )
+            self.assertEqual(output["prep"]["summary_file"], "prep_summary_openaq.json")
 
     def test_mdt_file_patterns_follow_cycles(self):
         cases = (
