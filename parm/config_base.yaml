@@ -1,10 +1,10 @@
 app:
   account: epic
-  exp_case_name: test_mdt_gcafs_era5
+  exp_case_name: test_mdt_gcafs_ndbc
   forecast_type: gcafs
   platform: gaea-c6
   run_type: ctest
-  truth_obs_model: era5
+  truth_obs_model: ndbc
   workflow_manager: None
 nco_vars:
   COMINgcafs: '{{ HOMEufsvrf }}/fix/data_{{ app.platform }}/ctest/gcafs/forecast'
@@ -23,7 +23,7 @@ task_list:
 tasks:
   mdt_prep:
     groups:
-      data: [gcafs_met, era5_obs]
+      data: [gcafs_met, ndbc_obs]
       prep: [store_dir, summary_file]
     hpc:
       memory_per_node: null
@@ -32,18 +32,22 @@ tasks:
     external_data: true
   mdt_analysis:
     groups:
-      data: [gcafs_met, era5_obs]
+      data: [gcafs_met, ndbc_obs]
       prep: [store_dir, summary_file]
-      pairing: [pair_gcafs_era5]
+      pairing: [pair_gcafs_ndbc]
       statistics:
-        pair_gcafs_era5: [temp_stats, dewpoint_stats, uwind_stats, vwind_stats, pressure_stats]
+        pair_gcafs_ndbc: [temp_stats, dewpoint_stats, wind_stats, pressure_stats]
+      plots:
+        pair_gcafs_ndbc: [temp_spatial, wind_scatter]
     variable_lookups: # variables can be found in config_mdt_var.yaml
       statistics:
         temp_stats: {variable: temperature_2m, observation: "{{ app.truth_obs_model | lower }}", model: "{{ app.forecast_type }}"}
         dewpoint_stats: {variable: dewpoint, observation: "{{ app.truth_obs_model | lower }}", model: "{{ app.forecast_type }}"}
-        uwind_stats: {variable: u_wind_10m, observation: "{{ app.truth_obs_model | lower }}", model: "{{ app.forecast_type }}"}
-        vwind_stats: {variable: v_wind_10m, observation: "{{ app.truth_obs_model | lower }}", model: "{{ app.forecast_type }}"}
+        wind_stats: {variable: wind_10m, observation: "{{ app.truth_obs_model | lower }}", model: "{{ app.forecast_type }}"}
         pressure_stats: {variable: pressure, observation: "{{ app.truth_obs_model | lower }}", model: "{{ app.forecast_type }}"}
+      plots:
+        temp_spatial: {variable: temperature_2m, observation: "{{ app.truth_obs_model | lower }}", model: "{{ app.forecast_type }}"}
+        wind_scatter: {variable: wind_10m, observation: "{{ app.truth_obs_model | lower }}", model: "{{ app.forecast_type }}"}
     hpc:
       memory_per_node: null
       nprocs: 4

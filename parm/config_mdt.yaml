@@ -93,7 +93,7 @@ data:
     type: "gefs"
     kwargs:
       files:
-        - '{{ COMINgcafs }}/gcafs.{{ yyyymmdd }}/{{ hh }}/model/atmos/grib2/master/gcafs.t{{ hh }}z.sflux.f0[012]*.grib2'
+        - '{{ COMINgcafs }}/gcafs.{{ yyyymmdd }}/{{ hh }}/model/atmos/master/gcafs.t{{ hh }}z.sflux.f0[012]*.grib2'
       filters:
         # Replace with the model skin/surface temperature field when present
         # (e.g. TMP at typeOfFirstFixedSurface=1, or SKT). Not in current output.
