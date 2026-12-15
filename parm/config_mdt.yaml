@@ -637,6 +637,11 @@ plots:
     kwargs:
       savename: "{{ pair_name }}_{{ group_key }}.png"
       title: "{{ pair_first | upper }} vs. {{ pair_second | upper }} SST Bias"
+      resolution: "10m"
+      states:
+        edgecolor: "gray"
+        linewidth: 0.5
+        linestyle: ":"
       col1: null
       col2: null
       cbar_kwargs:
@@ -658,6 +663,11 @@ plots:
     kwargs:
       savename: "{{ pair_name }}_{{ group_key }}.png"
       title: "{{ pair_first | upper }} vs {{ pair_second | upper }} SW Down Bias"
+      resolution: "10m"
+      states:
+        edgecolor: "gray"
+        linewidth: 0.5
+        linestyle: ":"
       col1: null
       col2: null
       cbar_kwargs:
