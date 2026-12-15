@@ -1,0 +1,59 @@
+app:
+  account: epic
+  exp_case_name: test_mdt_gcafs_openaq
+  forecast_type: gcafs
+  platform: ursa
+  run_type: ctest
+  truth_obs_model: openaq
+  workflow_manager: ecflow
+nco_vars:
+  COMINgcafs: '{{ HOMEufsvrf }}/fix/data_{{ app.platform }}/ctest/gcafs/forecast'
+  envir: test
+  KEEPDATA: 'YES'
+  model_ver: v0.0.1
+  NET: test_net
+  OPS_PATH: '{{ HOMEufsvrf }}/parm/PTMP'
+  RUN: '{{ app.exp_case_name }}'
+config_common:
+  - app
+  - nco_vars
+task_list:
+  - mdt_prep
+  - mdt_analysis
+tasks:
+  mdt_prep:
+    groups:
+      data: [gcafs_pm25, openaq_pm25]
+      prep: [store_dir, summary_file]
+    hpc:
+      memory_per_node: null
+      nprocs: 1
+      walltime: "00:30:00"
+    external_data: true
+  mdt_analysis:
+    groups:
+      data: [gcafs_pm25, openaq_pm25]
+      prep: [store_dir, summary_file]
+      pairing: [pair_gcafs_openaq]
+      statistics:
+        pair_gcafs_openaq: [pm25_stats]
+      plots:
+        pair_gcafs_openaq: [pm25_spatial, pm25_scatter, pm25_timeseries]
+    variable_lookups: # variables can be found in config_mdt_var.yaml
+      statistics:
+        pm25_stats: {variable: pm25, observation: "{{ app.truth_obs_model | lower }}", model: "{{ app.forecast_type }}"}
+      plots:
+        pm25_spatial: {variable: pm25, observation: "{{ app.truth_obs_model | lower }}", model: "{{ app.forecast_type }}"}
+        pm25_scatter: {variable: pm25, observation: "{{ app.truth_obs_model | lower }}", model: "{{ app.forecast_type }}"}
+        pm25_timeseries: {variable: pm25, observation: "{{ app.truth_obs_model | lower }}", model: "{{ app.forecast_type }}"}
+    hpc:
+      memory_per_node: null
+      nprocs: 4
+      walltime: "00:30:00"
+    external_data: false
+common:
+  cycles:
+    start: '2026-05-01T12:00:00'
+    step: 1
+    stop: '2026-05-07T12:00:00'
+

@@ -1,10 +1,10 @@
 app:
   account: epic
-  exp_case_name: test_mdt_gcafs_openaq
+  exp_case_name: test_mdt_gcafs_surfrad
   forecast_type: gcafs
   platform: gaea-c6
   run_type: ctest
-  truth_obs_model: openaq
+  truth_obs_model: surfrad
   workflow_manager: None
 nco_vars:
   COMINgcafs: '{{ HOMEufsvrf }}/fix/data_{{ app.platform }}/ctest/gcafs/forecast'
@@ -23,7 +23,7 @@ task_list:
 tasks:
   mdt_prep:
     groups:
-      data: [gcafs_pm25, openaq_pm25]
+      data: [gcafs_sflux, surfrad_obs]
       prep: [store_dir, summary_file]
     hpc:
       memory_per_node: null
@@ -32,20 +32,20 @@ tasks:
     external_data: true
   mdt_analysis:
     groups:
-      data: [gcafs_pm25, openaq_pm25]
+      data: [gcafs_sflux, surfrad_obs]
       prep: [store_dir, summary_file]
-      pairing: [pair_gcafs_openaq]
+      pairing: [pair_gcafs_surfrad]
       statistics:
-        pair_gcafs_openaq: [pm25_stats]
+        pair_gcafs_surfrad: [swdown_stats, lwdown_stats]
       plots:
-        pair_gcafs_openaq: [temp_spatial, wind_scatter]
+        pair_gcafs_surfrad: [swdown_spatial, swdown_scatter]
     variable_lookups: # variables can be found in config_mdt_var.yaml
       statistics:
-        pm25_stats: {variable: pm25, observation: "{{ app.truth_obs_model | lower }}", model: "{{ app.forecast_type }}"}
+        swdown_stats: {variable: swdown, observation: "{{ app.truth_obs_model | lower }}", model: "{{ app.forecast_type }}"}
+        lwdown_stats: {variable: lwdown, observation: "{{ app.truth_obs_model | lower }}", model: "{{ app.forecast_type }}"}
       plots:
-        pm25_spatial: {variable: pm25, observation: "{{ app.truth_obs_model | lower }}", model: "{{ app.forecast_type }}"}
-        pm25_scatter: {variable: pm25, observation: "{{ app.truth_obs_model | lower }}", model: "{{ app.forecast_type }}"}
-        pm25_timeseries: {variable: pm25, observation: "{{ app.truth_obs_model | lower }}", model: "{{ app.forecast_type }}"}
+        swdown_spatial: {variable: swdown, observation: "{{ app.truth_obs_model | lower }}", model: "{{ app.forecast_type }}"}
+        swdown_scatter: {variable: swdown, observation: "{{ app.truth_obs_model | lower }}", model: "{{ app.forecast_type }}"}
     hpc:
       memory_per_node: null
       nprocs: 4
