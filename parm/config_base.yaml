@@ -1,10 +1,10 @@
 app:
   account: epic
-  exp_case_name: test_mdt_gcafs_ndbc
+  exp_case_name: test_mdt_gcafs_openaq
   forecast_type: gcafs
   platform: gaea-c6
   run_type: ctest
-  truth_obs_model: ndbc
+  truth_obs_model: openaq
   workflow_manager: None
 nco_vars:
   COMINgcafs: '{{ HOMEufsvrf }}/fix/data_{{ app.platform }}/ctest/gcafs/forecast'
@@ -23,7 +23,7 @@ task_list:
 tasks:
   mdt_prep:
     groups:
-      data: [gcafs_met, ndbc_obs]
+      data: [gcafs_pm25, openaq_pm25]
       prep: [store_dir, summary_file]
     hpc:
       memory_per_node: null
@@ -32,22 +32,20 @@ tasks:
     external_data: true
   mdt_analysis:
     groups:
-      data: [gcafs_met, ndbc_obs]
+      data: [gcafs_pm25, openaq_pm25]
       prep: [store_dir, summary_file]
-      pairing: [pair_gcafs_ndbc]
+      pairing: [pair_gcafs_openaq]
       statistics:
-        pair_gcafs_ndbc: [temp_stats, dewpoint_stats, wind_stats, pressure_stats]
+        pair_gcafs_openaq: [pm25_stats]
       plots:
-        pair_gcafs_ndbc: [temp_spatial, wind_scatter]
+        pair_gcafs_openaq: [temp_spatial, wind_scatter]
     variable_lookups: # variables can be found in config_mdt_var.yaml
       statistics:
-        temp_stats: {variable: temperature_2m, observation: "{{ app.truth_obs_model | lower }}", model: "{{ app.forecast_type }}"}
-        dewpoint_stats: {variable: dewpoint, observation: "{{ app.truth_obs_model | lower }}", model: "{{ app.forecast_type }}"}
-        wind_stats: {variable: wind_10m, observation: "{{ app.truth_obs_model | lower }}", model: "{{ app.forecast_type }}"}
-        pressure_stats: {variable: pressure, observation: "{{ app.truth_obs_model | lower }}", model: "{{ app.forecast_type }}"}
+        pm25_stats: {variable: pm25, observation: "{{ app.truth_obs_model | lower }}", model: "{{ app.forecast_type }}"}
       plots:
-        temp_spatial: {variable: temperature_2m, observation: "{{ app.truth_obs_model | lower }}", model: "{{ app.forecast_type }}"}
-        wind_scatter: {variable: wind_10m, observation: "{{ app.truth_obs_model | lower }}", model: "{{ app.forecast_type }}"}
+        pm25_spatial: {variable: pm25, observation: "{{ app.truth_obs_model | lower }}", model: "{{ app.forecast_type }}"}
+        pm25_scatter: {variable: pm25, observation: "{{ app.truth_obs_model | lower }}", model: "{{ app.forecast_type }}"}
+        pm25_timeseries: {variable: pm25, observation: "{{ app.truth_obs_model | lower }}", model: "{{ app.forecast_type }}"}
     hpc:
       memory_per_node: null
       nprocs: 4
