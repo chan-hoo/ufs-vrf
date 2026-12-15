@@ -338,10 +338,48 @@ class MDTSetupTests(unittest.TestCase):
         base = deepcopy(self.base)
         base["task_list"] = ["mdt_analysis"]
         groups = base["tasks"]["mdt_analysis"]["groups"]
-        groups["plots"]["pair_gcafs_ghcnh"].append("temp_vertical_profile")
-        base["tasks"]["mdt_analysis"]["variable_lookups"]["statistics"]["temp_stats"] = {
-            "variable": "temperature_2m", "observation": "ndbc", "model": "gfs",
+        groups["pairing"] = ["pair_gcafs_ghcnh"]
+        groups["data"] = ["gcafs_met", "ghcnh_obs"]
+        groups["statistics"] = {"pair_gcafs_ghcnh": ["temp_stats"]}
+        groups["plots"] = {
+            "pair_gcafs_ghcnh": ["temp_spatial", "wind_scatter",
+                                  "temp_vertical_profile", "temp_timeseries",
+                                  "temp_conditional_quantile", "temp_radar",
+                                  "temp_scatter"]
         }
+        base["tasks"]["mdt_analysis"]["variable_lookups"] = {
+            "statistics": {
+                "temp_stats": {
+                    "variable": "temperature_2m",
+                    "observation": "ndbc",
+                    "model": "gfs",
+                },
+            },
+            "plots": {
+                "temp_spatial": {
+                    "variable": "temperature_2m",
+                    "observation": "ghcnh",
+                    "model": "gcafs",
+                },
+                "wind_scatter": {
+                    "variable": "wind_10m",
+                    "observation": "ghcnh",
+                    "model": "gcafs",
+                },
+            },
+        }
+        for name in ("temp_vertical_profile", "temp_timeseries"):
+            base["tasks"]["mdt_analysis"]["variable_lookups"]["plots"][name] = {
+                "variable": "temperature_2m",
+                "observation": "ghcnh",
+                "model": "gcafs",
+            }
+        for name in ("temp_conditional_quantile", "temp_radar", "temp_scatter"):
+            base["tasks"]["mdt_analysis"]["variable_lookups"]["plots"][name] = {
+                "variable": "temperature_2m",
+                "observation": "ghcnh",
+                "model": "gcafs",
+            }
         self.generate(base, script_dir=self.directory)
         output = yaml.safe_load((self.directory / "config_mdt_analysis.yaml").read_text())
 
@@ -354,6 +392,18 @@ class MDTSetupTests(unittest.TestCase):
             self.assertNotIn("variable_lookup", entry)
             self.assertEqual(tuple(entry["kwargs"][field] for field in fields), expected)
         self.assertEqual(output["plots"]["temp_vertical_profile"]["kwargs"]["var2"], "press")
+        for name in ("temp_vertical_profile", "temp_timeseries"):
+            columns = output["plots"][name]["kwargs"]["columns"]
+            self.assertEqual(list(columns), ["obs_changed", "model_changed"])
+        conditional = output["plots"]["temp_conditional_quantile"]["kwargs"]
+        radar = output["plots"]["temp_radar"]["kwargs"]
+        self.assertEqual((conditional["obs_col"], conditional["mod_col"]),
+                         ("obs_changed", "model_changed"))
+        self.assertEqual(radar["obs_col"], "obs_changed")
+        self.assertEqual(radar["mod_cols"], ["model_changed"])
+        scatter = output["plots"]["temp_scatter"]["kwargs"]
+        self.assertEqual((scatter["x"], scatter["y"]),
+                         ("obs_changed", "model_changed"))
 
     def test_variable_lookup_rejects_missing_or_invalid_mappings(self):
         base = deepcopy(self.base)

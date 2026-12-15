@@ -539,6 +539,11 @@ plots:
     kwargs:
       savename: "{{ pair_name }}_{{ group_key }}.png"
       title: "{{ pair_name | upper }} AOD Bias"
+      resolution: "10m"
+      states:
+        edgecolor: "gray"
+        linewidth: 0.5
+        linestyle: ":"
       style: "pivotal_weather"
       discrete: false
       cbar_label: "AOD Bias (Model - Obs)"
@@ -596,6 +601,11 @@ plots:
     kwargs:
       savename: "{{ pair_name }}_{{ group_key }}.png"
       title: "{{ pair_first | upper }} vs {{ pair_second | upper }} PM2.5 Bias"
+      resolution: "10m"
+      states:
+        edgecolor: "gray"
+        linewidth: 0.5
+        linestyle: ":"
       col1: null
       col2: null
       cbar_kwargs:
@@ -659,23 +669,23 @@ plots:
     type: "conditional_quantile"
     kwargs:
       savename: "{{ pair_name }}_{{ group_key }}.png"
-      obs_col: "t2m"
-      mod_col: "TMP_2maboveground"  
+      obs_col: null
+      mod_col: null
   temp_radar:
     input: null  # Filled by setup.py.
     type: "radar"
     kwargs:
       savename: "{{ pair_name }}_{{ group_key }}.png"
-      obs_col: "t2m"
-      mod_cols: ["TMP_2maboveground"]
+      obs_col: null
+      mod_cols: null
   temp_scatter:
     input: null  # Filled by setup.py.
     type: "scatter"
     kwargs:
       savename: "{{ pair_name }}_{{ group_key }}.png"
-      x: "t2m"
-      y: "TMP_2maboveground"
-      title: "GFS vs ISH-Lite Temperature"
+      x: null
+      y: null
+      title: "{{ pair_first | upper }} vs. {{ pair_second | upper }} Temperature"
   temp_spatial:
     input: null  # Filled by setup.py.
     type: "spatial_bias_scatter"
@@ -700,7 +710,7 @@ plots:
       savename: "{{ pair_name }}_{{ group_key }}.png"
       col1: null
       col2: null
-      label1: "GFS vs ISH-Lite"
+      label1: "{{ pair_first | upper }} vs {{ pair_second | upper }}"
   temp_timeseries:
     input: null  # Filled by setup.py.
     type: "timeseries"
@@ -708,11 +718,11 @@ plots:
       savename: "{{ pair_name }}_{{ group_key }}.png"
       spatial_mean: true
       columns:
-        t2m:
-          label: "ISH-Lite"
+        obs_col:
+          label: "{{ pair_second | upper }}"
           color: "black"
-        TMP_2maboveground:
-          label: "GFS"
+        mod_col:
+          label: "{{ pair_first | upper }}"
           color: "green"
   temp_vertical_profile:
     input: null  # Filled by setup.py.
@@ -721,11 +731,11 @@ plots:
       savename: "{{ pair_name }}_{{ group_key }}.png"
       var2: "press"                  # Pressure Level on Y-axis
       columns:
-        temp:
-          label: "IGRA"
+        obs_col:
+          label: "{{ pair_second | upper }}"
           color: "black"
-        temperature:
-          label: "GFS"
+        mod_col:
+          label: "{{ pair_first | upper }}"
           color: "red"
   wind_scatter:
     input: null  # Filled by setup.py.

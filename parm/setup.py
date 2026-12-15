@@ -355,12 +355,33 @@ def resolve_mdt_variables(
                 raise ValueError(f"{context}: variable_lookup requires a kwargs mapping.")
             pairs = (("obs_var", "mod_var"),) if section == "statistics" else (
                 ("var1", "var2"), ("col1", "col2"),
+                ("obs_col", "mod_col"), ("obs_col", "mod_cols"),
+                ("x", "y"),
             )
-            selected = [pair for pair in pairs if any(field in kwargs for field in pair)]
-            if not selected or any(not all(field in kwargs for field in pair) for pair in selected):
+            selected = [pair for pair in pairs if all(field in kwargs for field in pair)]
+            columns = kwargs.get("columns")
+            has_columns = section == "plots" and isinstance(columns, dict)
+            if not selected and not has_columns:
+                raise ValueError(f"{context}: variable_lookup requires complete variable field pairs in kwargs.")
+            if any(not all(field in kwargs for field in pair) for pair in selected):
                 raise ValueError(f"{context}: variable_lookup requires complete variable field pairs in kwargs.")
             for first, second in selected:
-                kwargs[first], kwargs[second] = values
+                if second == "mod_cols":
+                    kwargs[first] = values[0]
+                    kwargs[second] = [values[1]]
+                else:
+                    kwargs[first], kwargs[second] = values
+            if has_columns:
+                if len(columns) != 2:
+                    raise ValueError(
+                        f"{context}: variable_lookup requires a columns mapping with "
+                        "exactly one observation and one model entry."
+                    )
+                column_entries = list(columns.values())
+                kwargs["columns"] = {
+                    values[0]: column_entries[0],
+                    values[1]: column_entries[1],
+                }
 
     for section, fields in (
         ("statistics", ("obs_var", "mod_var")),
