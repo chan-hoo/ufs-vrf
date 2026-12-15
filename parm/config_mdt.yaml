@@ -475,6 +475,13 @@ statistics:
       obs_var: null
       mod_var: null
       savename: "{{ pair_name }}_{{ group_key }}.md"
+  pm25_stats:
+    input: null  # Filled by setup.py.
+    metrics: ["rmse", "mb", "mae", "r2", "ioa_m", "fac2"]
+    kwargs:
+      obs_var: null
+      mod_var: null
+      savename: "{{ pair_name }}_{{ group_key }}.md"
   pressure_stats:
     input: null  # Filled by setup.py.
     metrics: ["rmse", "mb", "mae", "r2"]
