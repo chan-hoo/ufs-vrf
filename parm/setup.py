@@ -1579,8 +1579,12 @@ class ConfigGenerator:
                             start_dt = start_date_str
                         resolution_context["hh"] = start_dt.strftime("%H")
 
+                variable_lookups = resolve_config_references(
+                    task_definition.get("variable_lookups", {}),
+                    resolution_context,
+                )
                 resolve_mdt_variables(
-                    task_config, task_definition.get("variable_lookups", {}),
+                    task_config, variable_lookups,
                     self.script_dir / "config_mdt_var.yaml", task_name,
                 )
                 for section in ("statistics", "plots"):

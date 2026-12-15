@@ -4,6 +4,7 @@ app:
   forecast_type: gcafs
   platform: gaea-c6
   run_type: ctest
+  truth_obs_model: era5
   workflow_manager: None
 nco_vars:
   COMINgcafs: '{{ HOMEufsvrf }}/fix/data_{{ app.platform }}/ctest/gcafs/forecast'
@@ -38,11 +39,11 @@ tasks:
         pair_gcafs_era5: [temp_stats, dewpoint_stats, uwind_stats, vwind_stats, pressure_stats]
     variable_lookups: # variables can be found in config_mdt_var.yaml
       statistics:
-        temp_stats: {variable: temperature_2m, observation: era5, model: gcafs}
-        dewpoint_stats: {variable: dewpoint, observation: era5, model: gcafs}
-        uwind_stats: {variable: u_wind_10m, observation: era5, model: gcafs}
-        vwind_stats: {variable: v_wind_10m, observation: era5, model: gcafs}
-        pressure_stats: {variable: pressure, observation: era5, model: gcafs}
+        temp_stats: {variable: temperature_2m, observation: "{{ app.truth_obs_model | lower }}", model: "{{ app.forecast_type }}"}
+        dewpoint_stats: {variable: dewpoint, observation: "{{ app.truth_obs_model | lower }}", model: "{{ app.forecast_type }}"}
+        uwind_stats: {variable: u_wind_10m, observation: "{{ app.truth_obs_model | lower }}", model: "{{ app.forecast_type }}"}
+        vwind_stats: {variable: v_wind_10m, observation: "{{ app.truth_obs_model | lower }}", model: "{{ app.forecast_type }}"}
+        pressure_stats: {variable: pressure, observation: "{{ app.truth_obs_model | lower }}", model: "{{ app.forecast_type }}"}
     hpc:
       memory_per_node: null
       nprocs: 4
