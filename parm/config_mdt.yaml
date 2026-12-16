@@ -544,7 +544,7 @@ plots:
       col1: null
       col2: null
       cbar_kwargs:
-        label: '{{ variable | upper }} Bias (Model - Obs)'
+        label: 'Bias (Model - Obs)'
   scatter:
     input: null
     type: scatter

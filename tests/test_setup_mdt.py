@@ -201,8 +201,8 @@ class MDTSetupTests(unittest.TestCase):
         self.assertEqual((wind["col1"], wind["col2"]), ("wind_speed", "WSPD_10maboveground"))
         self.assertTrue(temp["title"].endswith("TEMPERATURE_2M"))
         self.assertTrue(wind["title"].endswith("WIND_10M"))
-        self.assertEqual(temp["cbar_kwargs"]["label"], "TEMPERATURE_2M Bias (Model - Obs)")
-        self.assertEqual(wind["cbar_kwargs"]["label"], "WIND_10M Bias (Model - Obs)")
+        self.assertEqual(temp["cbar_kwargs"]["label"], "Bias (Model - Obs)")
+        self.assertEqual(wind["cbar_kwargs"]["label"], "Bias (Model - Obs)")
         self.assertNotIn("cbar_label", temp)
         self.assertNotIn("cbar_label", wind)
 
