@@ -462,9 +462,13 @@ class MDTSetupTests(unittest.TestCase):
                     ))
                     extension = "md" if section == "statistics" else "png"
                     for name, entry in output[section].items():
+                        suffix = ""
+                        if section == "plots":
+                            variable = base["tasks"]["mdt_analysis"]["variable_lookups"]["plots"][name]["variable"]
+                            suffix = f"_{variable}"
                         self.assertEqual(
                             entry["kwargs"]["savename"],
-                            f"{input_name.removeprefix('pair_')}_{name}.{extension}",
+                            f"{input_name.removeprefix('pair_')}_{name}{suffix}.{extension}",
                         )
                 for name, title in titles.items():
                     self.assertEqual(output["plots"][name]["kwargs"]["title"], title)
@@ -641,6 +645,7 @@ class MDTSetupTests(unittest.TestCase):
         self.generate(base, script_dir=self.directory)
         output = yaml.safe_load((self.directory / "config_mdt_analysis.yaml").read_text())
         self.assertEqual(output["plots"]["scatter"]["kwargs"]["var2"], "WSPD_10maboveground")
+        self.assertEqual(output["plots"]["scatter"]["kwargs"]["savename"], "gcafs_ghcnh_scatter.png")
 
     def test_selected_placeholder_requires_variable_lookup(self):
         for section, entry in (("statistics", "temp_stats"), ("plots", "scatter")):
@@ -754,7 +759,7 @@ class MDTSetupTests(unittest.TestCase):
                     {name: config["kwargs"]["savename"] for name, config
                      in output["plots"].items()},
                     {"scatter": "custom.png",
-                     "spatial": "gcafs_ghcnh_2_spatial.png"},
+                     "spatial": "gcafs_ghcnh_2_spatial_temperature_2m.png"},
                 )
                 self.assertEqual(
                     output["plots"]["spatial"]["kwargs"]["title"],
@@ -844,7 +849,7 @@ class MDTSetupTests(unittest.TestCase):
         output = yaml.safe_load((self.directory / "config_mdt_analysis.yaml").read_text())
         kwargs = output["plots"]["spatial"]["kwargs"]
         self.assertEqual(kwargs["title"], "GFS vs. ISHLITE 2m Temperature Bias")
-        self.assertEqual(kwargs["savename"], "gfs_ishlite_t10m_extra_spatial.png")
+        self.assertEqual(kwargs["savename"], "gfs_ishlite_t10m_extra_spatial_temperature.png")
 
     def test_plot_titles_use_app_names_instead_of_pair_names(self):
         base = deepcopy(self.base)
@@ -862,7 +867,7 @@ class MDTSetupTests(unittest.TestCase):
         output = yaml.safe_load((self.directory / "config_mdt_analysis.yaml").read_text())
         wind = output["plots"]["scatter"]["kwargs"]
         self.assertEqual(wind["title"], "CUSTOM_MODEL vs CUSTOM_OBS TEMPERATURE")
-        self.assertEqual(wind["savename"], "gfs_igra_scatter.png")
+        self.assertEqual(wind["savename"], "gfs_igra_scatter_temperature.png")
         self.assertEqual(
             output["plots"]["spatial"]["kwargs"]["title"],
             "CUSTOM_MODEL vs CUSTOM_OBS Bias TEMPERATURE",

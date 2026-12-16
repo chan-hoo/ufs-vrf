@@ -534,7 +534,7 @@ plots:
     input: null
     type: spatial_bias_scatter
     kwargs:
-      savename: '{{ pair_name }}_{{ group_key }}.png'
+      savename: '{{ pair_name }}_{{ group_key }}{{ variable_suffix }}.png'
       title: '{{ app.forecast_type | upper }} vs {{ app.truth_obs_model | upper }} Bias {{ variable | upper }}'
       resolution: 10m
       states:
@@ -549,7 +549,7 @@ plots:
     input: null
     type: scatter
     kwargs:
-      savename: '{{ pair_name }}_{{ group_key }}.png'
+      savename: '{{ pair_name }}_{{ group_key }}{{ variable_suffix }}.png'
       var1: null
       var2: null
       title: '{{ app.forecast_type | upper }} vs {{ app.truth_obs_model | upper }} {{ variable | upper }}'
@@ -558,7 +558,7 @@ plots:
     input: null
     type: taylor
     kwargs:
-      savename: '{{ pair_name }}_{{ group_key }}.png'
+      savename: '{{ pair_name }}_{{ group_key }}{{ variable_suffix }}.png'
       title: '{{ app.forecast_type | upper }} vs {{ app.truth_obs_model | upper }} {{ variable | upper }}'
       col1: null
       col2: null
@@ -567,7 +567,7 @@ plots:
     input: null
     type: timeseriesstat
     kwargs:
-      savename: '{{ pair_name }}_{{ group_key }}.png'
+      savename: '{{ pair_name }}_{{ group_key }}{{ variable_suffix }}.png'
       title: '{{ app.forecast_type | upper }} vs {{ app.truth_obs_model | upper }} Bias {{ variable | upper }}'
       var1: null
       var2: null
@@ -576,7 +576,7 @@ plots:
     input: null
     type: timeseriesstat
     kwargs:
-      savename: '{{ pair_name }}_{{ group_key }}.png'
+      savename: '{{ pair_name }}_{{ group_key }}{{ variable_suffix }}.png'
       title: '{{ app.forecast_type | upper }} vs {{ app.truth_obs_model | upper }} RMSE {{ variable | upper }}'
       var1: null
       var2: null
@@ -587,21 +587,21 @@ plots:
     input: null
     type: conditional_quantile
     kwargs:
-      savename: '{{ pair_name }}_{{ group_key }}.png'
+      savename: '{{ pair_name }}_{{ group_key }}{{ variable_suffix }}.png'
       obs_col: null
       mod_col: null
   radar:
     input: null
     type: radar
     kwargs:
-      savename: '{{ pair_name }}_{{ group_key }}.png'
+      savename: '{{ pair_name }}_{{ group_key }}{{ variable_suffix }}.png'
       obs_col: null
       mod_cols: null
   timeseries:
     input: null
     type: timeseries
     kwargs:
-      savename: '{{ pair_name }}_{{ group_key }}.png'
+      savename: '{{ pair_name }}_{{ group_key }}{{ variable_suffix }}.png'
       spatial_mean: true
       columns:
         obs_col:
@@ -614,7 +614,7 @@ plots:
     input: null
     type: profile
     kwargs:
-      savename: '{{ pair_name }}_{{ group_key }}.png'
+      savename: '{{ pair_name }}_{{ group_key }}{{ variable_suffix }}.png'
       var2: press
       columns:
         obs_col:

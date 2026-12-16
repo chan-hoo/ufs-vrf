@@ -204,6 +204,9 @@ variable_lookups:
 
 Setup names these plots `spatial_temperature_2m` and `spatial_wind_10m`, so
 their output filenames differ. A single mapping keeps the name `spatial`.
+The shared plot filenames use `{{ pair_name }}_{{ group_key }}{{ variable_suffix }}.png`;
+`variable_suffix` adds the lookup variable when it is not already part of an
+expanded plot name. Without a lookup, it is empty.
 Optional `kwargs` override the shared plot settings for that lookup. Update
 older configurations to use shared names such as `spatial` and `scatter`.
 If paired data contains both `longitude`/`latitude` and `lon`/`lat`, set
