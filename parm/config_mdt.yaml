@@ -534,7 +534,7 @@ plots:
     type: "spatial_bias_scatter"
     kwargs:
       savename: "{{ pair_name }}_{{ group_key }}.png"
-      title: "{{ pair_name | upper }} AOD Bias"
+      title: "{{ app.forecast_type | upper }} AOD Bias"
       resolution: "10m"
       states:
         edgecolor: "gray"
@@ -558,7 +558,7 @@ plots:
       savename: "{{ pair_name }}_{{ group_key }}.png"
       var1: null
       var2: null
-      title: "{{ pair_name | upper }} vs {{ pair_second | upper }} AOD"
+      title: "{{ app.forecast_type | upper }} vs {{ app.truth_obs_model | upper }} AOD"
       edgecolors: 'black'
       linewidths: 0.1
       alpha: 0.7
@@ -567,7 +567,7 @@ plots:
     type: "taylor"
     kwargs:
       savename: "{{ pair_name }}_{{ group_key }}.png"
-      title: "{{ pair_name | upper }} vs {{ pair_second | upper }} AOD"
+      title: "{{ app.forecast_type | upper }} vs {{ app.truth_obs_model | upper }} AOD"
       col1: null
       col2: null
       label1: "AERONET AOD"
@@ -576,7 +576,7 @@ plots:
     type: "timeseriesstat"
     kwargs:
       savename: "{{ pair_name }}_{{ group_key }}.png"
-      title: "{{ pair_name | upper }} vs {{ pair_second | upper }} AOD Bias"
+      title: "{{ app.forecast_type | upper }} vs {{ app.truth_obs_model | upper }} AOD Bias"
       var1: null
       var2: null
       freq: "3h"
@@ -585,7 +585,7 @@ plots:
     type: "timeseriesstat"
     kwargs:
       savename: "{{ pair_name }}_{{ group_key }}.png"
-      title: "{{ pair_name | upper }} vs {{ pair_second | upper }} AOD RMSE"
+      title: "{{ app.forecast_type | upper }} vs {{ app.truth_obs_model | upper }} AOD RMSE"
       var1: null
       var2: null
       freq: "3h"
@@ -596,7 +596,7 @@ plots:
     type: "spatial_bias_scatter"
     kwargs:
       savename: "{{ pair_name }}_{{ group_key }}.png"
-      title: "{{ pair_first | upper }} vs {{ pair_second | upper }} PM2.5 Bias"
+      title: "{{ app.forecast_type | upper }} vs {{ app.truth_obs_model | upper }} PM2.5 Bias"
       resolution: "10m"
       states:
         edgecolor: "gray"
@@ -616,7 +616,7 @@ plots:
       var1: null
       var2: null
       savename: "{{ pair_name }}_{{ group_key }}.png"
-      title: "{{ pair_first | upper }} vs {{ pair_second | upper }} PM2.5"
+      title: "{{ app.forecast_type | upper }} vs {{ app.truth_obs_model | upper }} PM2.5"
       alpha: 0.7
   pm25_timeseries:
     input: null  # Filled by setup.py.
@@ -625,14 +625,14 @@ plots:
       var1: null
       var2: null
       savename: "{{ pair_name }}_{{ group_key }}.png"
-      title: "{{ pair_first | upper }} vs {{ pair_second | upper }} PM2.5 Bias over Time"
+      title: "{{ app.forecast_type | upper }} vs {{ app.truth_obs_model | upper }} PM2.5 Bias over Time"
       freq: "3h"
   sst_spatial:
     input: null  # Filled by setup.py.
     type: "spatial_bias_scatter"
     kwargs:
       savename: "{{ pair_name }}_{{ group_key }}.png"
-      title: "{{ pair_first | upper }} vs. {{ pair_second | upper }} SST Bias"
+      title: "{{ app.forecast_type | upper }} vs. {{ app.truth_obs_model | upper }} SST Bias"
       resolution: "10m"
       states:
         edgecolor: "gray"
@@ -651,14 +651,14 @@ plots:
       var1: null
       var2: null
       savename: "{{ pair_name }}_{{ group_key }}.png"
-      title: "{{ pair_first | upper }} vs {{ pair_second | upper }} Downwelling Shortwave"
+      title: "{{ app.forecast_type | upper }} vs {{ app.truth_obs_model | upper }} Downwelling Shortwave"
       alpha: 0.4
   swdown_spatial:
     input: null  # Filled by setup.py.
     type: "spatial_bias_scatter"
     kwargs:
       savename: "{{ pair_name }}_{{ group_key }}.png"
-      title: "{{ pair_first | upper }} vs {{ pair_second | upper }} SW Down Bias"
+      title: "{{ app.forecast_type | upper }} vs {{ app.truth_obs_model | upper }} SW Down Bias"
       resolution: "10m"
       states:
         edgecolor: "gray"
@@ -691,13 +691,13 @@ plots:
       savename: "{{ pair_name }}_{{ group_key }}.png"
       x: null
       y: null
-      title: "{{ pair_first | upper }} vs. {{ pair_second | upper }} Temperature"
+      title: "{{ app.forecast_type | upper }} vs. {{ app.truth_obs_model | upper }} Temperature"
   temp_spatial:
     input: null  # Filled by setup.py.
     type: "spatial_bias_scatter"
     kwargs:
       savename: "{{ pair_name }}_{{ group_key }}.png"
-      title: "{{ pair_first | upper }} vs. {{ pair_second | upper }} 2m Temperature Bias"
+      title: "{{ app.forecast_type | upper }} vs. {{ app.truth_obs_model | upper }} 2m Temperature Bias"
       resolution: "10m"
       states:
         edgecolor: "gray"
@@ -716,7 +716,7 @@ plots:
       savename: "{{ pair_name }}_{{ group_key }}.png"
       col1: null
       col2: null
-      label1: "{{ pair_first | upper }} vs {{ pair_second | upper }}"
+      label1: "{{ app.forecast_type | upper }} vs {{ app.truth_obs_model | upper }}"
   temp_timeseries:
     input: null  # Filled by setup.py.
     type: "timeseries"
@@ -725,10 +725,10 @@ plots:
       spatial_mean: true
       columns:
         obs_col:
-          label: "{{ pair_second | upper }}"
+          label: "{{ app.truth_obs_model | upper }}"
           color: "black"
         mod_col:
-          label: "{{ pair_first | upper }}"
+          label: "{{ app.forecast_type | upper }}"
           color: "green"
   temp_vertical_profile:
     input: null  # Filled by setup.py.
@@ -738,10 +738,10 @@ plots:
       var2: "press"                  # Pressure Level on Y-axis
       columns:
         obs_col:
-          label: "{{ pair_second | upper }}"
+          label: "{{ app.truth_obs_model | upper }}"
           color: "black"
         mod_col:
-          label: "{{ pair_first | upper }}"
+          label: "{{ app.forecast_type | upper }}"
           color: "red"
   wind_scatter:
     input: null  # Filled by setup.py.
@@ -750,5 +750,5 @@ plots:
       var1: null
       var2: null
       savename: "{{ pair_name }}_{{ group_key }}.png"
-      title: "{{ pair_first | upper }} vs. {{ pair_second | upper }} 10m Wind Speed"
+      title: "{{ app.forecast_type | upper }} vs. {{ app.truth_obs_model | upper }} 10m Wind Speed"
       alpha: 0.5

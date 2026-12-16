@@ -194,7 +194,9 @@ selected input name without its leading `pair_` (if present), and
 `gcafs_ghcnh_temp_stats.md` for `pair_gcafs_ghcnh` and `temp_stats`.
 Other filenames remain unchanged.
 
-Plot `kwargs` templates, including nested column labels, can use `{{ pair_first }}` and
+Many catalogue plot titles and labels use `{{ app.forecast_type }}` and
+`{{ app.truth_obs_model }}` for forecast and observation names.
+Plot `kwargs` templates, including nested column labels, can also use `{{ pair_first }}` and
 `{{ pair_second }}` for the first two underscore-separated parts of the input
 name, after removing the optional `pair_` prefix. For reductions and combined
 inputs, these names come from the selected input name, not its upstream sources. Any remaining
