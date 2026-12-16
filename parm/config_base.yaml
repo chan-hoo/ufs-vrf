@@ -1,10 +1,10 @@
 app:
   account: epic
-  exp_case_name: test_mdt_gfs_igra
+  exp_case_name: test_mdt_gfs_ish_t2m
   forecast_type: gfs
   platform: gaea-c6
   run_type: ctest
-  truth_obs_model: igra
+  truth_obs_model: ish-lite
   workflow_manager: None
 nco_vars:
   COMINgfs: '{{ HOMEufsvrf }}/fix/data_{{ app.platform }}/ctest/gfs/forecast'
@@ -23,7 +23,7 @@ task_list:
 tasks:
   mdt_prep:
     groups:
-      data: [gfs_temp, igra2_obs]
+      data: [gfs_t2m, ish_lite_obs]
     hpc:
       memory_per_node: null
       nprocs: 1
@@ -31,18 +31,22 @@ tasks:
     external_data: true
   mdt_analysis:
     groups:
-      data: [gfs_temp, igra2_obs]
-      pairing: [pair_gfs_igra]
-      reductions: [gfs_igra_profile_average]
+      data: [gfs_t2m, ish_lite_obs]
+      pairing: [pair_gfs_ish_t2m]
       statistics:
-        gfs_igra_profile_average: [temp_stats]
+        pair_gfs_ish_t2m: [temp_stats]
       plots:
-        gfs_igra_profile_average: [temp_vertical_profile]
+        pair_gfs_ish_t2m: [temp_timeseries, temp_taylor, temp_scatter, temp_spatial, temp_radar, temp_conditional_quantile]
     variable_lookups: # variables can be found in config_mdt_var.yaml
       statistics:
-        temp_stats: {variable: temperature, observation: "{{ app.truth_obs_model | lower }}", model: "{{ app.forecast_type }}"}
+        temp_stats: {variable: temperature_2m, observation: "{{ app.truth_obs_model | lower }}", model: "{{ app.forecast_type }}"}
       plots:
-        temp_vertical_profile: {variable: temperature, observation: "{{ app.truth_obs_model | lower }}", model: "{{ app.forecast_type }}"}
+        temp_timeseries: {variable: temperature_2m, observation: "{{ app.truth_obs_model | lower }}", model: "{{ app.forecast_type }}"}
+        temp_taylor: {variable: temperature_2m, observation: "{{ app.truth_obs_model | lower }}", model: "{{ app.forecast_type }}"}
+        temp_scatter: {variable: temperature_2m, observation: "{{ app.truth_obs_model | lower }}", model: "{{ app.forecast_type }}"}
+        temp_spatial: {variable: temperature_2m, observation: "{{ app.truth_obs_model | lower }}", model: "{{ app.forecast_type }}"}
+        temp_radar: {variable: temperature_2m, observation: "{{ app.truth_obs_model | lower }}", model: "{{ app.forecast_type }}"}
+        temp_conditional_quantile: {variable: temperature_2m, observation: "{{ app.truth_obs_model | lower }}", model: "{{ app.forecast_type }}"}
     hpc:
       memory_per_node: null
       nprocs: 4
@@ -52,5 +56,5 @@ common:
   cycles:
     start: '2023-08-01T00:00:00'
     step: 1
-    stop: '2023-08-01T00:00:00'
+    stop: '2023-08-05T00:00:00'
 

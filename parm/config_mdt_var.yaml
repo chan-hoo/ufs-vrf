@@ -18,7 +18,7 @@ dewpoint:
   gefs: DPT
   era5: dewpoint_temperature_2m
   ghcnh: dew_point_temperature
-  ish: dew_pt_temp
+  ish-lite: dew_pt_temp
   ndbc: dew_point_temperature
 
 lwdown:
@@ -55,7 +55,7 @@ temperature_2m:
   gfs: TMP_2maboveground
   ghcnh: temperature
   era5: temperature_2m
-  ish: t2m
+  ish-lite: t2m
   ndbc: air_temperature
 
 u_wind_10m:
@@ -63,7 +63,7 @@ u_wind_10m:
   gefs: UGRD
   era5: u_wind_10m
   ghcnh: u_wind
-  ish: u_wind
+  ish-lite: u_wind
   ndbc: u_wind
 
 v_wind_10m:
@@ -71,7 +71,7 @@ v_wind_10m:
   gefs: VGRD
   era5: v_wind_10m
   ghcnh: v_wind
-  ish: v_wind
+  ish-lite: v_wind
   ndbc: v_wind
 
 wind_10m:
@@ -79,5 +79,5 @@ wind_10m:
   gefs: WSPD_10maboveground
   gfs: WSPD_10maboveground
   ghcnh: wind_speed
-  ish: ws
+  ish-lite: ws
   ndbc: wind_speed

@@ -413,10 +413,6 @@ pairing:
     source: "gfs_t2m"
     target: "ish_lite_obs"
     method: "nearest"
-    forecast_leads: [0h, 24h]
-    kwargs:
-      time_tolerance: "3h"
-      materialize: false
 
   pair_gfs_ish_wind10m:
     source: "gfs_wind10m"
@@ -505,7 +501,7 @@ statistics:
       savename: "{{ pair_name }}_{{ group_key }}.md"
   temp_stats:
     input: null  # Filled by setup.py.
-    metrics: ["rmse", "mb", "mae", "r2", "ioa_m"]
+    metrics: ["rmse", "mb", "mae", "mse", "mape", "ioa_m", "fac2", "r2", "d1", "e1", "ac"]
     kwargs:
       obs_var: null
       mod_var: null
