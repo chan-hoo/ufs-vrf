@@ -305,6 +305,23 @@ def resolve_config_references(value: Any, context: dict[str, Any]) -> Any:
     return resolve(value)
 
 
+def config_reference_names(value: Any) -> set[str]:
+    """Find template variables in configuration values, including nested values."""
+    if isinstance(value, dict):
+        children = value.values()
+    elif isinstance(value, list):
+        children = value
+    elif isinstance(value, str) and "{{" in value:
+        return meta.find_undeclared_variables(Environment().parse(value))
+    else:
+        return set()
+
+    names: set[str] = set()
+    for child in children:
+        names.update(config_reference_names(child))
+    return names
+
+
 def resolve_mdt_variables(
     task_config: dict, lookups: Any, variable_path: Path, task_name: str,
 ) -> None:
@@ -1618,12 +1635,14 @@ class ConfigGenerator:
                         if not isinstance(item, dict) or not isinstance(item.get("kwargs"), dict):
                             continue
                         kwargs = item["kwargs"]
-                        fields = ("savename", "title") if section == "plots" else ("savename",)
+                        fields = tuple(kwargs) if section == "plots" else ("savename",)
                         for field in fields:
-                            value = kwargs.get(field)
-                            if not isinstance(value, str) or "{{" not in value:
+                            if field not in kwargs:
                                 continue
-                            variables = meta.find_undeclared_variables(Environment().parse(value))
+                            value = kwargs[field]
+                            variables = config_reference_names(value)
+                            if not variables:
+                                continue
                             pairing = item.get("input")
                             pair_variables = {"pair_name", "pair_first", "pair_second"}
                             if variables & pair_variables and (

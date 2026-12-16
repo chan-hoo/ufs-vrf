@@ -337,7 +337,7 @@ class MDTSetupTests(unittest.TestCase):
         mdt = deepcopy(self.mdt)
         mdt["plots"]["temp_spatial"]["kwargs"]["col1"] = "preset_obs"
         mdt["plots"]["wind_scatter"]["kwargs"]["var1"] = "preset_obs"
-        (self.directory / "config_mdt.yaml").write_text(yaml.safe_dump(mdt))
+        (self.directory / "config_mdt.yaml").write_text(yaml.safe_dump(mdt, sort_keys=False))
         base = deepcopy(self.base)
         base["task_list"] = ["mdt_analysis"]
         groups = base["tasks"]["mdt_analysis"]["groups"]
@@ -398,6 +398,8 @@ class MDTSetupTests(unittest.TestCase):
         for name in ("temp_vertical_profile", "temp_timeseries"):
             columns = output["plots"][name]["kwargs"]["columns"]
             self.assertEqual(list(columns), ["obs_changed", "model_changed"])
+            self.assertEqual(columns["obs_changed"]["label"], "GHCNH")
+            self.assertEqual(columns["model_changed"]["label"], "GCAFS")
         conditional = output["plots"]["temp_conditional_quantile"]["kwargs"]
         radar = output["plots"]["temp_radar"]["kwargs"]
         self.assertEqual((conditional["obs_col"], conditional["mod_col"]),
@@ -932,6 +934,51 @@ class MDTSetupTests(unittest.TestCase):
         self.assertEqual(obs["leadtimes"], {"start": 0, "end": 18, "step": 3})
         self.assertEqual((pre["lead_time"], pre["freq"]), (12, "3h"))
         self.assertEqual(grid["leadtimes"], {"start": 6, "end": 24, "step": 6})
+
+    def test_profile_labels_resolve_from_plot_pairing(self):
+        base = deepcopy(self.base)
+        base["task_list"] = ["mdt_analysis"]
+        task = base["tasks"]["mdt_analysis"]
+        task["groups"]["pairing"].append("pair_gcafs_ghcnh")
+        task["groups"]["plots"]["pair_gcafs_ghcnh"] = ["temp_timeseries"]
+        task["variable_lookups"]["plots"]["temp_timeseries"] = {
+            "variable": "temperature_2m", "observation": "ghcnh", "model": "gcafs",
+        }
+        mdt = deepcopy(self.mdt)
+        mdt["plots"]["temp_vertical_profile"]["kwargs"]["extra"] = [
+            "{{ pair_first | upper }}", "{{ runtime_only }}"
+        ]
+        (self.directory / "config_mdt.yaml").write_text(yaml.safe_dump(mdt, sort_keys=False))
+        self.generate(base, script_dir=self.directory)
+        output = yaml.safe_load((self.directory / "config_mdt_analysis.yaml").read_text())
+        kwargs = output["plots"]["temp_vertical_profile"]["kwargs"]
+        columns = kwargs["columns"]
+        self.assertEqual(columns["temp"]["label"], "IGRA")
+        self.assertEqual(columns["temperature"]["label"], "GFS")
+        self.assertEqual(kwargs["extra"], ["GFS", "{{ runtime_only }}"])
+        columns = output["plots"]["temp_timeseries"]["kwargs"]["columns"]
+        self.assertEqual([entry["label"] for entry in columns.values()], ["GHCNH", "GCAFS"])
+
+    def test_nested_plot_pair_labels_require_valid_pairing(self):
+        base = deepcopy(self.base)
+        base["task_list"] = ["mdt_analysis"]
+        task = base["tasks"]["mdt_analysis"]
+        task["groups"] = {"plots": ["temp_vertical_profile"]}
+        task["variable_lookups"].pop("statistics")
+        mdt = deepcopy(self.mdt)
+        plot = mdt["plots"]["temp_vertical_profile"]
+        plot["kwargs"]["savename"] = "fixed.png"
+        for pairing, error in (
+            (None, "requires a pairing input for its columns"),
+            ("pair_single", "requires a pairing name with two parts for its columns"),
+        ):
+            with self.subTest(pairing=pairing):
+                plot["input"] = pairing
+                (self.directory / "config_mdt.yaml").write_text(
+                    yaml.safe_dump(mdt, sort_keys=False)
+                )
+                with self.assertRaisesRegex(ValueError, error):
+                    self.generate(base, script_dir=self.directory)
 
     def test_analysis_selects_reductions(self):
         base = deepcopy(self.base)

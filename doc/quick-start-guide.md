@@ -178,8 +178,8 @@ Setup fills `obs_var`/`mod_var` for statistics, or `var1`/`var2` and
 `col1`/`col2` for plots. The entries must be selected by the task, and each
 field pair must exist in the entry's `kwargs`. Entries with null variable fields
 require a lookup; setup reports an error if one is missing. Entries with
-explicit values, including plot coordinates such as profile `var2`, remain
-unchanged unless a lookup is provided. Lookups explicitly name the observation
+explicit `var1`/`var2` and `col1`/`col2` values remain unchanged even when a
+lookup is provided. Lookups explicitly name the observation
 and model; setup does not infer them from the assigned pairing. Update the
 lookup when changing an entry to use another pairing, and define the names in
 `config_mdt_var.yaml`. Derived wind-component mappings for point observations
@@ -192,13 +192,13 @@ input pairing name without its leading `pair_` (if present), and
 `gcafs_ghcnh_temp_stats.md` for `pair_gcafs_ghcnh` and `temp_stats`.
 Other filenames remain unchanged.
 
-Plot `kwargs.title` templates can use `{{ pair_first }}` and
+Plot `kwargs` templates, including nested column labels, can use `{{ pair_first }}` and
 `{{ pair_second }}` for the first two underscore-separated parts of the input
 pairing name, after removing the optional `pair_` prefix. Any remaining
-`pair_info` is excluded from the title: `pair_gfs_ishlite_t10m` gives `gfs`
+`pair_info` is excluded from these names: `pair_gfs_ishlite_t10m` gives `gfs`
 and `ishlite`. The info suffix may be omitted. Use the Jinja `upper` filter
 to capitalize the names; keep the variable and plot description in the title
-template. A title using these variables requires two nonempty parts.
+template. A plot field using these variables requires two nonempty parts.
 
 MDT templates can reference resolved `nco_vars` directly, such as
 `{{ COMINgcafs }}`, along with `{{ HOMEufsvrf }}` and `{{ app.platform }}`.
