@@ -369,6 +369,11 @@ def resolve_mdt_variables(
                 if second == "mod_cols":
                     kwargs[first] = values[0]
                     kwargs[second] = [values[1]]
+                elif (first, second) in (("var1", "var2"), ("col1", "col2")):
+                    if kwargs[first] is None:
+                        kwargs[first] = values[0]
+                    if kwargs[second] is None:
+                        kwargs[second] = values[1]
                 else:
                     kwargs[first], kwargs[second] = values
             if has_columns:

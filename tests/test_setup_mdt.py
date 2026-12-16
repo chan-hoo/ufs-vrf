@@ -334,7 +334,10 @@ class MDTSetupTests(unittest.TestCase):
         variables["wind_10m"]["ghcnh"] = "wind_obs_changed"
         variables["wind_10m"]["gcafs"] = "wind_model_changed"
         (self.directory / "config_mdt_var.yaml").write_text(yaml.safe_dump(variables))
-        (self.directory / "config_mdt.yaml").write_text(yaml.safe_dump(self.mdt))
+        mdt = deepcopy(self.mdt)
+        mdt["plots"]["temp_spatial"]["kwargs"]["col1"] = "preset_obs"
+        mdt["plots"]["wind_scatter"]["kwargs"]["var1"] = "preset_obs"
+        (self.directory / "config_mdt.yaml").write_text(yaml.safe_dump(mdt))
         base = deepcopy(self.base)
         base["task_list"] = ["mdt_analysis"]
         groups = base["tasks"]["mdt_analysis"]["groups"]
@@ -385,8 +388,8 @@ class MDTSetupTests(unittest.TestCase):
 
         for section, name, fields, expected in (
             ("statistics", "temp_stats", ("obs_var", "mod_var"), ("other_obs", "other_model")),
-            ("plots", "temp_spatial", ("col1", "col2"), ("obs_changed", "model_changed")),
-            ("plots", "wind_scatter", ("var1", "var2"), ("wind_obs_changed", "wind_model_changed")),
+            ("plots", "temp_spatial", ("col1", "col2"), ("preset_obs", "model_changed")),
+            ("plots", "wind_scatter", ("var1", "var2"), ("preset_obs", "wind_model_changed")),
         ):
             entry = output[section][name]
             self.assertNotIn("variable_lookup", entry)
