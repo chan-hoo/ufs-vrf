@@ -452,6 +452,13 @@ combine:
       - pair_gcafs_aeronet
     dim: "model"
 
+reductions:
+  gfs_igra_profile_average:
+    input: "pair_gfs_igra"
+    method: "mean"
+    # Collapses ONLY the spatial station dimensions, keeping vertical levels intact
+    dim: "node"
+
 # Null observation/model variable fields are filled from task variable_lookups.
 statistics:
   aod_stats:

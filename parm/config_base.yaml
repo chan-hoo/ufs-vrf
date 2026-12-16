@@ -1,13 +1,13 @@
 app:
   account: epic
-  exp_case_name: test_mdt_gcafs_surfrad
-  forecast_type: gcafs
+  exp_case_name: test_mdt_gfs_igra
+  forecast_type: gfs
   platform: gaea-c6
   run_type: ctest
-  truth_obs_model: surfrad
+  truth_obs_model: igra
   workflow_manager: None
 nco_vars:
-  COMINgcafs: '{{ HOMEufsvrf }}/fix/data_{{ app.platform }}/ctest/gcafs/forecast'
+  COMINgfs: '{{ HOMEufsvrf }}/fix/data_{{ app.platform }}/ctest/gfs/forecast'
   envir: test
   KEEPDATA: 'YES'
   model_ver: v0.0.1
@@ -23,7 +23,7 @@ task_list:
 tasks:
   mdt_prep:
     groups:
-      data: [gcafs_sflux, surfrad_obs]
+      data: [gfs_temp, igra2_obs]
       prep: [store_dir, summary_file]
     hpc:
       memory_per_node: null
@@ -32,20 +32,19 @@ tasks:
     external_data: true
   mdt_analysis:
     groups:
-      data: [gcafs_sflux, surfrad_obs]
+      data: [gfs_temp, igra2_obs]
       prep: [store_dir, summary_file]
-      pairing: [pair_gcafs_surfrad]
+      pairing: [pair_gfs_igra]
+      reduction: [gfs_igra_profile_average]
       statistics:
-        pair_gcafs_surfrad: [swdown_stats, lwdown_stats]
+        pair_gfs_igra: [temp_stats]
       plots:
-        pair_gcafs_surfrad: [swdown_spatial, swdown_scatter]
+        pair_gfs_igra: [temp_vertical_profile]
     variable_lookups: # variables can be found in config_mdt_var.yaml
       statistics:
-        swdown_stats: {variable: swdown, observation: "{{ app.truth_obs_model | lower }}", model: "{{ app.forecast_type }}"}
-        lwdown_stats: {variable: lwdown, observation: "{{ app.truth_obs_model | lower }}", model: "{{ app.forecast_type }}"}
+        temp_stats: {variable: temperature, observation: "{{ app.truth_obs_model | lower }}", model: "{{ app.forecast_type }}"}
       plots:
-        swdown_spatial: {variable: swdown, observation: "{{ app.truth_obs_model | lower }}", model: "{{ app.forecast_type }}"}
-        swdown_scatter: {variable: swdown, observation: "{{ app.truth_obs_model | lower }}", model: "{{ app.forecast_type }}"}
+        temp_vertical_profile: {variable: temperature, observation: "{{ app.truth_obs_model | lower }}", model: "{{ app.forecast_type }}"}
     hpc:
       memory_per_node: null
       nprocs: 4
@@ -53,7 +52,7 @@ tasks:
     external_data: false
 common:
   cycles:
-    start: '2026-05-01T12:00:00'
+    start: '2023-08-01T00:00:00'
     step: 1
-    stop: '2026-05-07T12:00:00'
+    stop: '2023-08-01T00:00:00'
 
