@@ -35,7 +35,7 @@ tasks:
       data: [gfs_temp, igra2_obs]
       prep: [store_dir, summary_file]
       pairing: [pair_gfs_igra]
-      reduction: [gfs_igra_profile_average]
+      reductions: [gfs_igra_profile_average]
       statistics:
         pair_gfs_igra: [temp_stats]
       plots:

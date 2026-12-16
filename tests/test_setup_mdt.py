@@ -933,6 +933,16 @@ class MDTSetupTests(unittest.TestCase):
         self.assertEqual((pre["lead_time"], pre["freq"]), (12, "3h"))
         self.assertEqual(grid["leadtimes"], {"start": 6, "end": 24, "step": 6})
 
+    def test_analysis_selects_reductions(self):
+        base = deepcopy(self.base)
+        base["task_list"] = ["mdt_analysis"]
+        self.generate(base)
+        output = yaml.safe_load((self.directory / "config_mdt_analysis.yaml").read_text())
+        self.assertEqual(
+            output["reductions"]["gfs_igra_profile_average"],
+            self.mdt["reductions"]["gfs_igra_profile_average"],
+        )
+
     def test_selected_mdt_sections_and_existing_task(self):
         sample = ROOT / "parm" / "config_samples" / "config_base_hrrrcast_hrrr_ctest.yaml"
         base = yaml.safe_load(sample.read_text())
