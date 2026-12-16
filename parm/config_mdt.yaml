@@ -743,6 +743,13 @@ plots:
         mod_col:
           label: "{{ app.forecast_type | upper }}"
           color: "red"
+  wind_conditional_quantile:
+    input: null  # Filled by setup.py.
+    type: "conditional_quantile"
+    kwargs:
+      savename: "{{ pair_name }}_{{ group_key }}.png"
+      obs_col: null
+      mod_col: null
   wind_scatter:
     input: null  # Filled by setup.py.
     type: "scatter"
@@ -752,3 +759,48 @@ plots:
       savename: "{{ pair_name }}_{{ group_key }}.png"
       title: "{{ app.forecast_type | upper }} vs. {{ app.truth_obs_model | upper }} 10m Wind Speed"
       alpha: 0.5
+  wind_spatial:
+    input: null  # Filled by setup.py.
+    type: "spatial_bias_scatter"
+    kwargs:
+      savename: "{{ pair_name }}_{{ group_key }}.png"
+      title: "{{ app.forecast_type | upper }} vs. {{ app.truth_obs_model | upper }} 10m Wind Speed"
+      resolution: "10m"
+      states:
+        edgecolor: "gray"
+        linewidth: 0.5
+        linestyle: ":"
+      col1: null
+      col2: null
+      fact: 0.03
+  wind_timeseries:
+    input: null # Filled by setup.py.
+    type: "timeseriesstat"
+    kwargs:
+      savename: "{{ pair_name }}_{{ group_key }}.png"
+      var1: null
+      var2: null
+      freq: "3h"
+      stat: "rmse"
+      markersize: 1
+
+save:
+  save_aeronet_obs:
+    input: "aeronet_obs"
+    backend: "zarr"
+    url: "./zarr_stores/aeronet_obs_saved.zarr"
+
+  save_paired_gefs:
+    input: "pair_gefs_aeronet"
+    backend: "zarr"
+    url: "./zarr_stores/pair_gefs_aeronet_saved.zarr"
+
+  save_paired_gcafs:
+    input: "pair_gcafs_aeronet"
+    backend: "zarr"
+    url: "./zarr_stores/pair_gcafs_aeronet_saved.zarr"
+
+  save_model_comparison:
+    input: "model_comparison"
+    backend: "zarr"
+    url: "./zarr_stores/gefs_gcafs_comparison_saved.zarr"
