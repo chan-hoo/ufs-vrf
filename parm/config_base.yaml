@@ -7,6 +7,7 @@ app:
   truth_obs_model: aeronet
   workflow_manager: None
 nco_vars:
+  COMINgefs: null # GEFS input is remote.
   COMINgcafs: '{{ HOMEufsvrf }}/fix/data_{{ app.platform }}/ctest/gcafs/forecast'
   envir: test
   KEEPDATA: 'YES'

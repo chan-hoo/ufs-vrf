@@ -1124,8 +1124,19 @@ class ConfigGenerator:
                 context["COMINhrrrcast"] = nco_vars["COMINhrrrcast"]
             elif app_config.get("forecast_type") == "eagle":
                 context["COMINeagle"] = nco_vars["COMINeagle"]
+            elif app_config.get("forecast_type") == "gcafs":
+                context["COMINgcafs"] = nco_vars["COMINgcafs"]
             elif app_config.get("forecast_type") == "gefs":
-                context["COMINgefs"] = nco_vars["COMINgefs"]
+                comin_names = ["COMINgefs"]
+                if task_name.startswith("mdt_"):
+                    comin_names.append("COMINgcafs")
+                for name in comin_names:
+                    if name not in nco_vars:
+                        raise ValueError(f"Missing nco_vars.{name}; use null for a remote input.")
+                    value = nco_vars[name]
+                    if value is not None and (not isinstance(value, str) or not value.strip()):
+                        raise ValueError(f"nco_vars.{name} must be a non-empty path or null.")
+                    context[name] = value
             elif app_config.get("forecast_type") == "gfs":
                 context["COMINgfs"] = nco_vars["COMINgfs"]
             elif app_config.get("forecast_type") == "global_workflow":

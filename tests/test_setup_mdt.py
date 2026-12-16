@@ -73,6 +73,51 @@ class MDTSetupTests(unittest.TestCase):
             generator.generate()
         return generator
 
+    def test_gefs_job_cards_set_comins_by_task_and_allow_remote_input(self):
+        base = deepcopy(self.base)
+        base["nco_vars"]["OPS_PATH"] = str(self.directory / "ops")
+        base["nco_vars"]["COMINgefs"] = "/forecast/gefs"
+        base["nco_vars"]["COMINgcafs"] = "/forecast/gcafs"
+        base["tasks"]["vx_grid2grid"] = {"hpc": {"nprocs": 1}}
+        base["tasks"]["postwxvx_grid"] = {"hpc": {"nprocs": 1}}
+        base["task_list"] = ["mdt_prep", "mdt_analysis", "vx_grid2grid", "postwxvx_grid"]
+        generator = setup.ConfigGenerator(self.directory / "base.yaml")
+        generator.config = base
+        generator.exp_cases_dir = self.directory / "cases"
+        generator.platform_config = yaml.safe_load((ROOT / "parm" / "config_platform.yaml").read_text())
+
+        for path in generator.generate_job_cards():
+            contents = path.read_text()
+            self.assertIn('export COMINgefs="${COMINgefs:-/forecast/gefs}"', contents)
+            self.assertEqual(
+                'export COMINgcafs="${COMINgcafs:-/forecast/gcafs}"' in contents,
+                path.name in ("jufsvrf_mdt_prep", "jufsvrf_mdt_analysis"),
+            )
+            subprocess.run(["bash", "-n", str(path)], check=True)
+
+        base["nco_vars"]["COMINgefs"] = None
+        base["task_list"] = ["mdt_prep"]
+        contents = generator.generate_job_cards()[0].read_text()
+        self.assertNotIn("export COMINgefs=", contents)
+        self.assertIn('export COMINgcafs="${COMINgcafs:-/forecast/gcafs}"', contents)
+
+        del base["nco_vars"]["COMINgcafs"]
+        with self.assertRaisesRegex(ValueError, "Missing nco_vars.COMINgcafs"):
+            generator.generate_job_cards()
+
+    def test_gefs_remote_config_generates_mdt_job_cards(self):
+        base = deepcopy(self.base)
+        base["nco_vars"]["OPS_PATH"] = str(self.directory / "ops")
+        generator = self.generate(base)
+        generator.exp_cases_dir = self.directory / "cases"
+        for path in generator.generate_job_cards():
+            contents = path.read_text()
+            self.assertNotIn("export COMINgefs=", contents)
+            self.assertIn(
+                f'export COMINgcafs="${{COMINgcafs:-{ROOT}/fix/data_gaea-c6/ctest/gcafs/forecast}}"',
+                contents,
+            )
+
     def test_mdt_paths_resolve_nco_variables_and_cycle_hour(self):
         for start, hour in (
             ("2026-05-01T00:00:00", "00"),

@@ -207,6 +207,9 @@ template. A plot field using these variables requires two nonempty parts.
 
 MDT templates can reference resolved `nco_vars` directly, such as
 `{{ COMINgcafs }}`, along with `{{ HOMEufsvrf }}` and `{{ app.platform }}`.
+For `forecast_type: gefs`, job cards export `COMINgefs`; MDT job cards also
+export `COMINgcafs`. Define the relevant paths in `nco_vars`, or use `null`
+for a remote input, which omits that export.
 For MDT tasks containing a `data` section, `{{ hh }}` is the two-digit hour
 from `common.cycles.start`.
 Setup fills `dates` in data `options` or `kwargs` with the cycle-date list.
