@@ -543,7 +543,8 @@ plots:
         linestyle: ':'
       col1: null
       col2: null
-      cbar_label: '{{ variable | upper }} Bias (Model - Obs)'
+      cbar_kwargs:
+        label: '{{ variable | upper }} Bias (Model - Obs)'
   scatter:
     input: null
     type: scatter
