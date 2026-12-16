@@ -36,20 +36,21 @@ tasks:
       prep: [store_dir, summary_file]
       pairing: [pair_gcafs_openaq]
       statistics:
-        pair_gcafs_openaq: [pm25_stats]
+        pair_gcafs_openaq: [pm25]
       plots:
-        pair_gcafs_openaq: [spatial, scatter, timeseries_bias]
+        pair_gcafs_openaq:
+          spatial: [pm25]
+          scatter: [pm25]
+          timeseries_bias: [pm25]
     variable_lookups: # variables can be found in config_mdt_var.yaml
       statistics:
-        pm25_stats: {variable: pm25, observation: "{{ app.truth_obs_model | lower }}", model: "{{ app.forecast_type }}"}
+        pair_gcafs_openaq: {observation: "{{ app.truth_obs_model | lower }}", model: "{{ app.forecast_type }}"}
       plots:
-        spatial:
-          variable: pm25
+        pair_gcafs_openaq:
           observation: "{{ app.truth_obs_model | lower }}"
           model: "{{ app.forecast_type }}"
-          kwargs: {lon_coord: longitude, lat_coord: latitude}
-        scatter: {variable: pm25, observation: "{{ app.truth_obs_model | lower }}", model: "{{ app.forecast_type }}"}
-        timeseries_bias: {variable: pm25, observation: "{{ app.truth_obs_model | lower }}", model: "{{ app.forecast_type }}"}
+          kwargs:
+            spatial: {lon_coord: longitude, lat_coord: latitude}
     hpc:
       memory_per_node: null
       nprocs: 4

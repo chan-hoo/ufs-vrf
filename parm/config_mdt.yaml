@@ -448,85 +448,15 @@ reductions:
     # Collapses ONLY the spatial station dimensions, keeping vertical levels intact
     dim: "node"
 
-# Null observation/model variable fields are filled from task variable_lookups.
+# Variable fields and metrics are filled from task variable_lookups.
 statistics:
-  aod_stats:
+  stats:
     input: null  # Filled by setup.py.
-    metrics: ["rmse", "mb", "mae", "mse", "mape", "ioa_m", "fac2", "r2", "d1", "e1", "ac", "fss", "vets", "wassersteindistance"]
+    metrics: null
     kwargs:
       obs_var: null
       mod_var: null
-      savename: "{{ pair_name }}_{{ group_key }}.md"
-  dewpoint_stats:
-    input: null  # Filled by setup.py.
-    metrics: ["rmse", "mb", "mae", "r2", "ioa_m"]
-    kwargs:
-      obs_var: null
-      mod_var: null
-      savename: "{{ pair_name }}_{{ group_key }}.md"
-  lwdown_stats:
-    input: null  # Filled by setup.py.
-    metrics: ["rmse", "mb", "mae", "r2", "ioa_m"]
-    kwargs:
-      obs_var: null
-      mod_var: null
-      savename: "{{ pair_name }}_{{ group_key }}.md"
-  pm25_stats:
-    input: null  # Filled by setup.py.
-    metrics: ["rmse", "mb", "mae", "r2", "ioa_m", "fac2"]
-    kwargs:
-      obs_var: null
-      mod_var: null
-      savename: "{{ pair_name }}_{{ group_key }}.md"
-  pressure_stats:
-    input: null  # Filled by setup.py.
-    metrics: ["rmse", "mb", "mae", "r2"]
-    kwargs:
-      obs_var: null
-      mod_var: null
-      savename: "{{ pair_name }}_{{ group_key }}.md"
-  sst_stats:
-    input: null  # Filled by setup.py.
-    metrics: ["rmse", "mb", "mae", "r2"]
-    kwargs:
-      obs_var: null
-      mod_var: null
-      savename: "{{ pair_name }}_{{ group_key }}.md"
-  swdown_stats:
-    input: null  # Filled by setup.py.
-    metrics: ["rmse", "mb", "mae", "r2", "ioa_m"]
-    kwargs:
-      obs_var: null
-      mod_var: null
-      savename: "{{ pair_name }}_{{ group_key }}.md"
-  temp_stats:
-    input: null  # Filled by setup.py.
-    metrics: ["rmse", "mb", "mae", "mse", "mape", "ioa_m", "fac2", "r2", "d1", "e1", "ac"]
-    kwargs:
-      obs_var: null
-      mod_var: null
-      savename: "{{ pair_name }}_{{ group_key }}.md"
-  uwind_stats:
-    input: null # Filled by setup.py.
-    metrics: ["rmse", "mb", "mae", "r2"]
-    kwargs:
-      obs_var: null
-      mod_var: null
-      savename: "{{ pair_name }}_{{ group_key }}.md"
-  vwind_stats:
-    input: null # Filled by setup.py.
-    metrics: ["rmse", "mb", "mae", "r2"]
-    kwargs:
-      obs_var: null
-      mod_var: null
-      savename: "{{ pair_name }}_{{ group_key }}.md"
-  wind_stats:
-    input: null  # Filled by setup.py.
-    metrics: ["rmse", "mb", "mae", "mse", "mape", "ioa_m", "fac2", "r2", "d1", "e1", "ac"]
-    kwargs:
-      obs_var: null
-      mod_var: null
-      savename: "{{ pair_name }}_{{ group_key }}.md"
+      savename: "{{ pair_name }}_{{ group_key }}{{ variable_suffix }}.md"
 
 # Shared plots; variable names and optional kwargs come from variable_lookups.
 plots:

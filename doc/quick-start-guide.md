@@ -142,8 +142,7 @@ the lowercase `app.truth_obs_model` from `config_base.yaml`.
 
 For MDT `statistics` and `plots`, select entries by input to set their
 `input` in the generated configuration. Inputs must be selected in `pairing`,
-`reductions`, or `combine` and have unique names across those sections. An
-entry can be assigned to only one input per task. For example:
+`reductions`, or `combine` and have unique names across those sections. For example:
 
 ```yaml
 groups:
@@ -151,15 +150,16 @@ groups:
   reductions: [pair_one_average]
   combine: [model_comparison]
   statistics:
-    pair_one_average: [temp_stats, dewpoint_stats]
-    pair_two: [wind_stats]
+    pair_one_average: [temperature_2m, dewpoint]
   plots:
-    pair_one: [scatter]
-    model_comparison: [spatial]
+    pair_one:
+      scatter: [wind_10m]
+    model_comparison:
+      spatial: [aod_550]
 ```
 
 Lists of input mappings are also supported, as is the compact form
-`pair_one_average:[temp_stats, dewpoint_stats]` (alone or in a list). Existing lists
+`pair_one_average:[temperature_2m, dewpoint]` (alone or in a list). Existing lists
 of entry names remain supported but require a non-null `input` in each selected
 `config_mdt.yaml` entry. Input assignments fill or override that `input`.
 
@@ -169,14 +169,26 @@ fields from `config_mdt_var.yaml` during setup:
 ```yaml
 tasks:
   mdt_analysis:
+    groups:
+      pairing: [pair_gcafs_ghcnh]
+      statistics:
+        pair_gcafs_ghcnh: [temperature_2m, dewpoint]
+      plots:
+        pair_gcafs_ghcnh:
+          spatial: [temperature_2m, dewpoint]
+          scatter: [wind_10m]
     variable_lookups:
       statistics:
-        temp_stats: {variable: temperature_2m, observation: ghcnh, model: gcafs}
+        pair_gcafs_ghcnh: {observation: ghcnh, model: gcafs}
       plots:
-        spatial: {variable: temperature_2m, observation: ghcnh, model: gcafs}
+        pair_gcafs_ghcnh:
+          observation: ghcnh
+          model: gcafs
+          kwargs:
+            spatial: {lon_coord: longitude, lat_coord: latitude}
 ```
 
-Setup fills `obs_var`/`mod_var` for statistics, or `var1`/`var2` and
+Setup fills `obs_var`/`mod_var` and null `metrics` for statistics, or `var1`/`var2` and
 `col1`/`col2` for plots. The entries must be selected by the task, and each
 field pair must exist in the entry's `kwargs`. Entries with null variable fields
 require a lookup; setup reports an error if one is missing. Entries with
@@ -187,9 +199,50 @@ lookup when changing an entry to use another pairing, and define the names in
 `config_mdt_var.yaml`. Derived wind-component mappings for point observations
 require both wind speed and direction.
 
+Statistics variables selected under each input use the shared `stats` entry
+and that input's observation and model. Multiple variables produce entries
+such as `stats_temperature_2m` and `stats_dewpoint`, with metrics from each
+variable's `metrics` list in `config_mdt_var.yaml`. A non-null metrics list
+in the statistics entry is preserved.
+
+For multiple inputs, select variables and supply observation/model names for
+each input:
+
+```yaml
+groups:
+  pairing: [pair_gefs_aeronet, pair_gcafs_aeronet]
+  statistics:
+    pair_gefs_aeronet: [aod_550, aod_551]
+    pair_gcafs_aeronet: [aod_550]
+  plots:
+    pair_gefs_aeronet:
+      spatial: [aod_550]
+    pair_gcafs_aeronet:
+      spatial: [aod_550]
+      scatter: [aod_551]
+variable_lookups:
+  statistics:
+    pair_gefs_aeronet: {observation: aeronet, model: gefs}
+    pair_gcafs_aeronet: {observation: aeronet, model: gcafs}
+  plots:
+    pair_gefs_aeronet: {observation: aeronet, model: gefs}
+    pair_gcafs_aeronet: {observation: aeronet, model: gcafs}
+```
+
+When an entry is selected for multiple inputs, generated entry names are
+prefixed with the input name to keep them distinct. Filenames still use the
+input, shared entry name, and lookup variable, such as
+`gefs_aeronet_stats_aod_550.md`. Select only variables available for the
+corresponding observation and model in `config_mdt_var.yaml`. Flat lookups
+remain supported when each entry is assigned to at most one input. The
+previous format selecting `stats` and specifying variables in its lookups also
+remains supported; do not mix the two statistics formats in one task.
+
 Plots use shared definitions such as `spatial` and `scatter`. Their titles can
-include `{{ variable }}`, the lookup's variable key. To generate the same plot
-for multiple variables on its selected input, provide a list of lookups:
+include `{{ variable }}`, the selected variable key. The `kwargs` under an
+input's plot lookup are keyed by plot type and apply to all variables selected
+for that type. For per-variable overrides, the earlier lookup-list format is
+also supported; do not mix the two plot selection formats in one task:
 
 ```yaml
 variable_lookups:
@@ -204,9 +257,10 @@ variable_lookups:
 
 Setup names these plots `spatial_temperature_2m` and `spatial_wind_10m`, so
 their output filenames differ. A single mapping keeps the name `spatial`.
-The shared plot filenames use `{{ pair_name }}_{{ group_key }}{{ variable_suffix }}.png`;
+The shared statistics and plot filenames use
+`{{ pair_name }}_{{ group_key }}{{ variable_suffix }}` with `.md` or `.png`;
 `variable_suffix` adds the lookup variable when it is not already part of an
-expanded plot name. Without a lookup, it is empty.
+expanded entry name. Without a lookup, it is empty.
 Optional `kwargs` override the shared plot settings for that lookup. Update
 older configurations to use shared names such as `spatial` and `scatter`.
 If paired data contains both `longitude`/`latitude` and `lon`/`lat`, set
@@ -215,9 +269,9 @@ using the coordinate names appropriate for that input.
 
 In a statistics or plot `kwargs.savename`, use `{{ pair_name }}` for the
 selected input name without its leading `pair_` (if present), and
-`{{ group_key }}` for the statistics or plot entry name. For example,
-`{{ pair_name }}_{{ group_key }}.md` produces
-`gcafs_ghcnh_temp_stats.md` for `pair_gcafs_ghcnh` and `temp_stats`.
+`{{ group_key }}` for the statistics or plot entry name. For example, the
+shared statistics filename produces `gcafs_ghcnh_stats_temperature_2m.md`
+for `pair_gcafs_ghcnh`, `stats`, and the `temperature_2m` lookup.
 Other filenames remain unchanged.
 
 Many catalogue plot titles and labels use `{{ app.forecast_type }}` and

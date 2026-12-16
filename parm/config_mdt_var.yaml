@@ -1,19 +1,23 @@
 aod_550:
+  metrics: [rmse, mb, mae, mse, mape, ioa_m, fac2, r2, d1, e1, ac, fss, vets, wassersteindistance]
   gcafs: totAOD550
   gefs: totAOD550
   aeronet: aod_550nm
 
 aod_551:
+  metrics: [rmse, mb, mae, mse, mape, ioa_m, fac2, r2, d1, e1, ac, fss, vets, wassersteindistance]
   gcafs: totAOD550
   gefs: totAOD550
   aeronet: aod_551nm
 
 aod_mean:
+  metrics: [rmse, mb, mae, mse, mape, ioa_m, fac2, r2, d1, e1, ac, fss, vets, wassersteindistance]
   gcafs: totAOD550
   gefs: totAOD550
   aeronet: total_aod_mean
 
 dewpoint:
+  metrics: [rmse, mb, mae, r2, ioa_m]
   gcafs: DPT
   gefs: DPT
   era5: dewpoint_temperature_2m
@@ -22,34 +26,41 @@ dewpoint:
   ndbc: dew_point_temperature
 
 lwdown:
+  metrics: [rmse, mb, mae, r2, ioa_m]
   gcafs: DLWRF
   surfrad: dw_ir
 
 pm25:
+  metrics: [rmse, mb, mae, r2, ioa_m, fac2]
   gcafs: tot_pm25_param193
   gefs: tot_pm25_param193
   openaq: pm25_ugm3
 
 pressure:
+  metrics: [rmse, mb, mae, r2]
   gcafs: PRES
   gefs: PRES
   era5: surface_pressure
   ndbc: air_pressure
 
 sst:
+  metrics: [rmse, mb, mae, r2]
   gcafs: TMP
   ghrsst: sea_surface_temperature
   ndbc: sea_surface_temperature
 
 swdown:
+  metrics: [rmse, mb, mae, r2, ioa_m]
   gcafs: DSWRF
   surfrad: ghi
 
 temperature:
+  metrics: [rmse, mb, mae, mse, mape, ioa_m, fac2, r2, d1, e1, ac]
   gfs: temperature
   igra: temp
 
 temperature_2m:
+  metrics: [rmse, mb, mae, mse, mape, ioa_m, fac2, r2, d1, e1, ac]
   gcafs: TMP
   gefs: TMP
   gfs: TMP_2maboveground
@@ -59,6 +70,7 @@ temperature_2m:
   ndbc: air_temperature
 
 u_wind_10m:
+  metrics: [rmse, mb, mae, r2]
   gcafs: UGRD
   gefs: UGRD
   era5: u_wind_10m
@@ -67,6 +79,7 @@ u_wind_10m:
   ndbc: u_wind
 
 v_wind_10m:
+  metrics: [rmse, mb, mae, r2]
   gcafs: VGRD
   gefs: VGRD
   era5: v_wind_10m
@@ -75,6 +88,7 @@ v_wind_10m:
   ndbc: v_wind
 
 wind_10m:
+  metrics: [rmse, mb, mae, mse, mape, ioa_m, fac2, r2, d1, e1, ac]
   gcafs: WSPD_10maboveground
   gefs: WSPD_10maboveground
   gfs: WSPD_10maboveground

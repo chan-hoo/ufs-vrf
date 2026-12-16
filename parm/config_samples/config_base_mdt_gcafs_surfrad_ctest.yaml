@@ -36,20 +36,20 @@ tasks:
       prep: [store_dir, summary_file]
       pairing: [pair_gcafs_surfrad]
       statistics:
-        pair_gcafs_surfrad: [swdown_stats, lwdown_stats]
+        pair_gcafs_surfrad: [swdown, lwdown]
       plots:
-        pair_gcafs_surfrad: [spatial, scatter]
+        pair_gcafs_surfrad:
+          spatial: [swdown]
+          scatter: [swdown]
     variable_lookups: # variables can be found in config_mdt_var.yaml
       statistics:
-        swdown_stats: {variable: swdown, observation: "{{ app.truth_obs_model | lower }}", model: "{{ app.forecast_type }}"}
-        lwdown_stats: {variable: lwdown, observation: "{{ app.truth_obs_model | lower }}", model: "{{ app.forecast_type }}"}
+        pair_gcafs_surfrad: {observation: "{{ app.truth_obs_model | lower }}", model: "{{ app.forecast_type }}"}
       plots:
-        spatial:
-          variable: swdown
+        pair_gcafs_surfrad:
           observation: "{{ app.truth_obs_model | lower }}"
           model: "{{ app.forecast_type }}"
-          kwargs: {lon_coord: longitude, lat_coord: latitude}
-        scatter: {variable: swdown, observation: "{{ app.truth_obs_model | lower }}", model: "{{ app.forecast_type }}"}
+          kwargs:
+            spatial: {lon_coord: longitude, lat_coord: latitude}
     hpc:
       memory_per_node: null
       nprocs: 4

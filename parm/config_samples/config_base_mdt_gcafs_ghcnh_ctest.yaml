@@ -36,21 +36,20 @@ tasks:
       prep: [store_dir, summary_file]
       pairing: [pair_gcafs_ghcnh]
       statistics:
-        pair_gcafs_ghcnh: [temp_stats, dewpoint_stats, wind_stats]
+        pair_gcafs_ghcnh: [temperature_2m, dewpoint, wind_10m]
       plots:
-        pair_gcafs_ghcnh: [spatial, scatter]
+        pair_gcafs_ghcnh:
+          spatial: [temperature_2m]
+          scatter: [wind_10m]
     variable_lookups:
       statistics:
-        temp_stats: {variable: temperature_2m, observation: "{{ app.truth_obs_model | lower }}", model: "{{ app.forecast_type }}"}
-        dewpoint_stats: {variable: dewpoint, observation: "{{ app.truth_obs_model | lower }}", model: "{{ app.forecast_type }}"}
-        wind_stats: {variable: wind_10m, observation: "{{ app.truth_obs_model | lower }}", model: "{{ app.forecast_type }}"}
+        pair_gcafs_ghcnh: {observation: "{{ app.truth_obs_model | lower }}", model: "{{ app.forecast_type }}"}
       plots:
-        spatial:
-          variable: temperature_2m
+        pair_gcafs_ghcnh:
           observation: "{{ app.truth_obs_model | lower }}"
           model: "{{ app.forecast_type }}"
-          kwargs: {lon_coord: longitude, lat_coord: latitude}
-        scatter: {variable: wind_10m, observation: "{{ app.truth_obs_model | lower }}", model: "{{ app.forecast_type }}"}
+          kwargs:
+            spatial: {lon_coord: longitude, lat_coord: latitude}
     hpc:
       memory_per_node: null
       nprocs: 4

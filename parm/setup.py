@@ -322,34 +322,36 @@ def config_reference_names(value: Any) -> set[str]:
     return names
 
 
-def expand_mdt_plot_lookups(task_config: dict, lookups: Any, task_name: str) -> set[str]:
-    """Create plots per lookup and return names already containing the variable."""
-    if not isinstance(lookups, dict) or "plots" not in lookups:
+def expand_mdt_variable_lookups(
+    task_config: dict, lookups: Any, section: str, task_name: str, group_names: dict[str, str],
+) -> set[str]:
+    """Create entries per lookup and return names already containing the variable."""
+    if not isinstance(lookups, dict) or section not in lookups:
         return set()
-    entries = lookups["plots"]
+    entries = lookups[section]
     if not isinstance(entries, dict):
         return set()  # resolve_mdt_variables reports the invalid section.
-    plots = task_config.get("plots", {})
-    if not isinstance(plots, dict):
-        raise ValueError(f"Task '{task_name}': plots must be a mapping.")
+    selected_entries = task_config.get(section, {})
+    if not isinstance(selected_entries, dict):
+        raise ValueError(f"Task '{task_name}': {section} must be a mapping.")
     for name in entries:
-        if name not in plots:
-            raise ValueError(f"Task '{task_name}': plots entry {name!r}: variable lookup refers to an unselected entry.")
+        if name not in selected_entries:
+            raise ValueError(f"Task '{task_name}': {section} entry {name!r}: variable lookup refers to an unselected entry.")
 
-    expanded_plots = {}
+    expanded_entries = {}
     expanded_lookups = {}
     expanded_names = set()
-    for name, plot in plots.items():
+    for name, entry in selected_entries.items():
         if name not in entries:
-            expanded_plots[name] = plot
+            expanded_entries[name] = entry
             continue
         configured = entries[name]
         multiple = isinstance(configured, list)
         items = configured if multiple else [configured]
         if not items:
-            raise ValueError(f"Task '{task_name}': plots entry {name!r} requires at least one variable lookup.")
+            raise ValueError(f"Task '{task_name}': {section} entry {name!r} requires at least one variable lookup.")
         for lookup in items:
-            context = f"Task '{task_name}': plots entry {name!r}"
+            context = f"Task '{task_name}': {section} entry {name!r}"
             if not isinstance(lookup, dict):
                 raise ValueError(f"{context}: variable lookup must be a mapping.")
             lookup = deepcopy(lookup)
@@ -359,24 +361,172 @@ def expand_mdt_plot_lookups(task_config: dict, lookups: Any, task_name: str) -> 
             variable = lookup.get("variable")
             if multiple:
                 if not isinstance(variable, str) or not re.fullmatch(r"[A-Za-z0-9_][A-Za-z0-9_.-]*", variable):
-                    raise ValueError(f"{context}: each variable must be a valid plot-name component.")
+                    name_type = "plot" if section == "plots" else "statistics"
+                    raise ValueError(f"{context}: each variable must be a valid {name_type}-name component.")
                 output_name = f"{name}_{variable}"
                 expanded_names.add(output_name)
+                group_names[output_name] = f"{group_names.get(name, name)}_{variable}"
             else:
                 output_name = name
-            if output_name in expanded_plots or (output_name != name and output_name in plots):
-                raise ValueError(f"{context}: duplicate generated plot name {output_name!r}.")
-            item = deepcopy(plot)
+            if output_name in expanded_entries or (output_name != name and output_name in selected_entries):
+                name_type = "plot" if section == "plots" else "statistics"
+                raise ValueError(f"{context}: duplicate generated {name_type} name {output_name!r}.")
+            item = deepcopy(entry)
             if overrides:
                 if not isinstance(item, dict) or not isinstance(item.get("kwargs"), dict):
-                    raise ValueError(f"{context}: plot kwargs must be a mapping.")
+                    raise ValueError(f"{context}: kwargs must be a mapping.")
                 deep_merge(item["kwargs"], overrides)
-            expanded_plots[output_name] = item
+            expanded_entries[output_name] = item
             expanded_lookups[output_name] = lookup
-    if "plots" in task_config:
-        task_config["plots"] = expanded_plots
-    lookups["plots"] = expanded_lookups
+    if section in task_config:
+        task_config[section] = expanded_entries
+    lookups[section] = expanded_lookups
     return expanded_names
+
+
+def normalize_mdt_input_lookups(
+    lookups: Any, section: str, assignments: dict[tuple[str, str], str],
+    selected_names: set[str], task_name: str,
+) -> None:
+    """Convert input-nested lookups to the selected output entry names."""
+    if not isinstance(lookups, dict) or not isinstance(lookups.get(section), dict):
+        return
+    entries = lookups[section]
+    input_names = {input_name for input_name, _ in assignments}
+    nested = any(
+        name in input_names
+        and (name not in selected_names or (
+            isinstance(value, dict)
+            and not ({"variable", "observation", "model", "kwargs"} & value.keys())
+        ))
+        for name, value in entries.items()
+    )
+    if not nested:
+        nested = any(
+            name not in selected_names
+            and isinstance(value, dict)
+            and not ({"variable", "observation", "model", "kwargs"} & value.keys())
+            and any(isinstance(child, (dict, list)) for child in value.values())
+            for name, value in entries.items()
+        )
+    if not nested:
+        for name in entries:
+            if sum(selected == name for _, selected in assignments) > 1:
+                raise ValueError(
+                    f"Task '{task_name}': {section} entry {name!r} is assigned to multiple inputs; "
+                    "use input-nested variable_lookups."
+                )
+        return
+
+    flattened = {}
+    for input_name, input_lookups in entries.items():
+        if input_name not in input_names:
+            raise ValueError(f"Task '{task_name}': {section} lookup input {input_name!r} is not selected.")
+        if not isinstance(input_lookups, dict):
+            raise ValueError(f"Task '{task_name}': {section} lookups for input {input_name!r} must be a mapping.")
+        for name, lookup in input_lookups.items():
+            key = (input_name, name)
+            if key not in assignments:
+                raise ValueError(
+                    f"Task '{task_name}': {section} entry {name!r} "
+                    f"is not selected for input {input_name!r}."
+                )
+            flattened[assignments[key]] = lookup
+    lookups[section] = flattened
+
+
+def expand_mdt_statistics_selections(
+    assignments: list[tuple[str, str]], lookups: Any, source: dict, task_name: str,
+) -> list[tuple[str, str]]:
+    """Translate per-input variable selections to shared statistics lookups."""
+    variables = [name for _, name in assignments if name not in source]
+    if not variables:
+        return assignments
+    if any(name in source for _, name in assignments):
+        raise ValueError(f"Task '{task_name}': cannot mix statistics entries and variable selections.")
+    for variable in variables:
+        if not re.fullmatch(r"[A-Za-z0-9_][A-Za-z0-9_.-]*", variable):
+            raise ValueError(
+                f"Task '{task_name}': statistics variable {variable!r} must be a valid name component."
+            )
+    if not isinstance(lookups, dict) or not isinstance(lookups.get("statistics"), dict):
+        raise ValueError(
+            f"Task '{task_name}': unknown statistics entries: {variables}; "
+            "variable selections require per-input observation and model lookups."
+        )
+    input_lookups = lookups["statistics"]
+    input_names = list(dict.fromkeys(input_name for input_name, _ in assignments))
+    if not any(input_name in input_lookups for input_name in input_names):
+        raise ValueError(
+            f"Task '{task_name}': unknown statistics entries: {variables}; "
+            "variable selections require per-input observation and model lookups."
+        )
+    for input_name in input_lookups:
+        if input_name not in input_names:
+            raise ValueError(f"Task '{task_name}': statistics lookup input {input_name!r} is not selected.")
+    expanded = {}
+    for input_name in input_names:
+        roles = input_lookups.get(input_name)
+        if (
+            not isinstance(roles, dict)
+            or set(roles) != {"observation", "model"}
+            or not all(isinstance(value, str) and value.strip() for value in roles.values())
+        ):
+            raise ValueError(
+                f"Task '{task_name}': statistics input {input_name!r} requires "
+                "observation and model names in variable_lookups."
+            )
+        entries = [
+            {"variable": variable, **roles}
+            for selected_input, variable in assignments if selected_input == input_name
+        ]
+        expanded[input_name] = {"stats": entries[0] if len(entries) == 1 else entries}
+    lookups["statistics"] = expanded
+    return [(input_name, "stats") for input_name in input_names]
+
+
+def expand_mdt_plot_selections(
+    selections: dict[str, dict[str, list[str]]], lookups: Any, task_name: str,
+) -> None:
+    """Translate per-input, per-plot variable selections to plot lookups."""
+    if not isinstance(lookups, dict) or not isinstance(lookups.get("plots"), dict):
+        raise ValueError(f"Task '{task_name}': plot variable selections require per-input variable_lookups.")
+    input_lookups = lookups["plots"]
+    for input_name in input_lookups:
+        if input_name not in selections:
+            raise ValueError(f"Task '{task_name}': plots lookup input {input_name!r} is not selected.")
+    expanded = {}
+    for input_name, plots in selections.items():
+        roles = input_lookups.get(input_name)
+        if (
+            not isinstance(roles, dict)
+            or not {"observation", "model"} <= roles.keys()
+            or set(roles) - {"observation", "model", "kwargs"}
+            or not all(isinstance(roles[key], str) and roles[key].strip() for key in ("observation", "model"))
+        ):
+            raise ValueError(
+                f"Task '{task_name}': plots input {input_name!r} requires "
+                "observation and model names in variable_lookups."
+            )
+        overrides = roles.get("kwargs", {})
+        if not isinstance(overrides, dict):
+            raise ValueError(f"Task '{task_name}': plots input {input_name!r} kwargs must be a mapping.")
+        for plot, kwargs in overrides.items():
+            if plot not in plots:
+                raise ValueError(f"Task '{task_name}': plot {plot!r} is not selected for input {input_name!r}.")
+            if not isinstance(kwargs, dict):
+                raise ValueError(f"Task '{task_name}': plot {plot!r} kwargs must be a mapping.")
+        expanded[input_name] = {}
+        for plot, variables in plots.items():
+            entries = [
+                {
+                    "variable": variable, "observation": roles["observation"], "model": roles["model"],
+                    "kwargs": overrides.get(plot, {}),
+                }
+                for variable in variables
+            ]
+            expanded[input_name][plot] = entries[0] if len(entries) == 1 else entries
+    lookups["plots"] = expanded
 
 
 def resolve_mdt_variables(
@@ -413,6 +563,15 @@ def resolve_mdt_variables(
             mapping = variables.get(variable_name)
             if not isinstance(mapping, dict):
                 raise ValueError(f"{context}: unknown variable mapping {variable_name!r} in {variable_path}.")
+            if section == "statistics" and "metrics" in item and item["metrics"] is None:
+                metrics = mapping.get("metrics")
+                if not isinstance(metrics, list) or not metrics or not all(
+                    isinstance(metric, str) and metric.strip() for metric in metrics
+                ):
+                    raise ValueError(
+                        f"{context}: variable {variable_name!r} has no valid metrics list in {variable_path}."
+                    )
+                item["metrics"] = deepcopy(metrics)
             values = []
             for role in ("observation", "model"):
                 source = lookup[role]
@@ -474,6 +633,11 @@ def resolve_mdt_variables(
                 raise ValueError(
                     f"Task '{task_name}': {section} entry {name!r} has unresolved "
                     f"variable fields {missing}; specify variable_lookups in config_base.yaml."
+                )
+            if section == "statistics" and "metrics" in item and item["metrics"] is None:
+                raise ValueError(
+                    f"Task '{task_name}': statistics entry {name!r} has unresolved metrics; "
+                    "specify variable_lookups in config_base.yaml."
                 )
 
 
@@ -1581,6 +1745,10 @@ class ConfigGenerator:
                     )
 
                 task_config = {}
+                configured_lookups = deepcopy(task_definition.get("variable_lookups", {}))
+                assignment_keys: dict[str, dict[tuple[str, str], str]] = {}
+                display_names: dict[str, dict[str, str]] = {}
+                selected_names: dict[str, set[str]] = {}
                 for section, names in group_names.items():
                     if not isinstance(section, str):
                         raise ValueError(
@@ -1588,13 +1756,16 @@ class ConfigGenerator:
                         )
                     assignments = None
                     if section in ("statistics", "plots"):
+                        plot_selections: dict[str, dict[str, list[str]]] = {}
+                        plot_variable_mode = None
                         entries = [names] if isinstance(names, (dict, str)) else names
                         if isinstance(entries, list) and any(
                             isinstance(entry, dict)
                             or (isinstance(entry, str) and ":" in entry)
                             for entry in entries
                         ):
-                            assignments = {}
+                            assignments = []
+                            seen_assignments = set()
                             for entry in entries:
                                 if isinstance(entry, str):
                                     input_name, separator, value = entry.partition(":")
@@ -1615,8 +1786,11 @@ class ConfigGenerator:
                                 for input_name, selected in entry.items():
                                     if (
                                         not isinstance(input_name, str)
-                                        or not isinstance(selected, list)
-                                        or not all(isinstance(name, str) for name in selected)
+                                        or not (
+                                            isinstance(selected, list)
+                                            and all(isinstance(name, str) for name in selected)
+                                            or section == "plots" and isinstance(selected, dict)
+                                        )
                                     ):
                                         raise ValueError(
                                             f"Task '{task_name}': invalid {section} assignment {entry!r}."
@@ -1637,13 +1811,58 @@ class ConfigGenerator:
                                             f"Task '{task_name}': {section} input {input_name!r} "
                                             f"is ambiguous across sections {input_sections}."
                                         )
+                                    if section == "plots":
+                                        variable_mode = isinstance(selected, dict)
+                                        if plot_variable_mode is not None and variable_mode != plot_variable_mode:
+                                            raise ValueError(
+                                                f"Task '{task_name}': cannot mix plot entries and variable selections."
+                                            )
+                                        plot_variable_mode = variable_mode
+                                        if variable_mode:
+                                            if not selected:
+                                                raise ValueError(
+                                                    f"Task '{task_name}': plots input {input_name!r} "
+                                                    "requires at least one plot."
+                                                )
+                                            input_plots = plot_selections.setdefault(input_name, {})
+                                            for plot, variables in selected.items():
+                                                if (
+                                                    not isinstance(plot, str)
+                                                    or not isinstance(variables, list)
+                                                    or not variables
+                                                    or not all(isinstance(variable, str) for variable in variables)
+                                                ):
+                                                    raise ValueError(
+                                                        f"Task '{task_name}': invalid plots assignment {entry!r}."
+                                                    )
+                                                if any(
+                                                    not re.fullmatch(r"[A-Za-z0-9_][A-Za-z0-9_.-]*", variable)
+                                                    for variable in variables
+                                                ):
+                                                    raise ValueError(
+                                                        f"Task '{task_name}': plot {plot!r} variables must be valid name components."
+                                                    )
+                                                if len(variables) != len(set(variables)):
+                                                    raise ValueError(
+                                                        f"Task '{task_name}': plot {plot!r} has duplicate variables."
+                                                    )
+                                                if plot in input_plots:
+                                                    raise ValueError(
+                                                        f"Task '{task_name}': duplicate plots entry {plot!r}."
+                                                    )
+                                                input_plots[plot] = variables
+                                            selected = list(selected)
                                     for name in selected:
-                                        if name in assignments:
+                                        assignment = (input_name, name)
+                                        if assignment in seen_assignments:
                                             raise ValueError(
                                                 f"Task '{task_name}': duplicate {section} entry {name!r}."
                                             )
-                                        assignments[name] = input_name
-                            names = list(assignments)
+                                        assignments.append(assignment)
+                                        seen_assignments.add(assignment)
+                            if section == "plots" and plot_variable_mode:
+                                expand_mdt_plot_selections(plot_selections, configured_lookups, task_name)
+                            names = list(dict.fromkeys(name for _, name in assignments))
                     if not isinstance(names, list) or not all(
                         isinstance(name, str) for name in names
                     ):
@@ -1655,21 +1874,46 @@ class ConfigGenerator:
                         raise ValueError(
                             f"Task '{task_name}': unknown MDT section {section!r}."
                         )
+                    if section == "statistics" and assignments is not None:
+                        assignments = expand_mdt_statistics_selections(
+                            assignments, configured_lookups, source, task_name,
+                        )
+                        names = list(dict.fromkeys(name for _, name in assignments))
                     missing = [name for name in names if name not in source]
                     if missing:
                         raise ValueError(
                             f"Task '{task_name}': unknown {section} entries: {missing}"
                         )
-                    task_config[section] = {
-                        name: deepcopy(source[name]) for name in names
-                    }
                     if assignments is not None:
-                        for name, input_name in assignments.items():
-                            if not isinstance(task_config[section][name], dict):
+                        assignment_keys[section] = {}
+                        display_names[section] = {}
+                        selected_names[section] = set(names)
+                        repeated = {
+                            name for name in names
+                            if sum(selected == name for _, selected in assignments) > 1
+                        }
+                        task_config[section] = {}
+                        for input_name, name in assignments:
+                            output_name = f"{input_name}_{name}" if name in repeated else name
+                            if output_name in task_config[section] or (
+                                output_name != name and output_name in names
+                            ):
+                                raise ValueError(
+                                    f"Task '{task_name}': duplicate generated {section} entry {output_name!r}."
+                                )
+                            item = deepcopy(source[name])
+                            if not isinstance(item, dict):
                                 raise ValueError(
                                     f"Task '{task_name}': {section} entry {name!r} must be a mapping."
                                 )
-                            task_config[section][name]["input"] = input_name
+                            item["input"] = input_name
+                            task_config[section][output_name] = item
+                            assignment_keys[section][(input_name, name)] = output_name
+                            display_names[section][output_name] = name
+                    else:
+                        task_config[section] = {
+                            name: deepcopy(source[name]) for name in names
+                        }
 
                 resolution_context: dict[str, Any] = {
                     **self.config["nco_vars"],
@@ -1698,15 +1942,27 @@ class ConfigGenerator:
                         resolution_context["hh"] = start_dt.strftime("%H")
 
                 variable_lookups = resolve_config_references(
-                    task_definition.get("variable_lookups", {}),
+                    configured_lookups,
                     resolution_context,
                 )
-                expanded_plot_names = expand_mdt_plot_lookups(task_config, variable_lookups, task_name)
+                for section in ("statistics", "plots"):
+                    normalize_mdt_input_lookups(
+                        variable_lookups, section, assignment_keys.get(section, {}),
+                        selected_names.get(section, set(task_config.get(section, {}))), task_name,
+                    )
+                expanded_names = {
+                    section: expand_mdt_variable_lookups(
+                        task_config, variable_lookups, section, task_name,
+                        display_names.setdefault(section, {}),
+                    )
+                    for section in ("statistics", "plots")
+                }
                 resolve_mdt_variables(
                     task_config, variable_lookups,
                     self.script_dir / "config_mdt_var.yaml", task_name,
                 )
                 for section in ("statistics", "plots"):
+                    savenames: dict[str, str] = {}
                     for group_key, item in task_config.get(section, {}).items():
                         if not isinstance(item, dict) or not isinstance(item.get("kwargs"), dict):
                             continue
@@ -1729,20 +1985,22 @@ class ConfigGenerator:
                                     f"Task '{task_name}': {section} entry {group_key!r} "
                                     f"requires a pairing input for its {field}."
                                 )
-                            name_context = {**resolution_context, "group_key": group_key}
-                            if section == "plots":
-                                name_context["variable_suffix"] = ""
-                                plot_lookups = variable_lookups.get("plots", {})
-                                lookup = plot_lookups.get(group_key, {})
-                                if isinstance(lookup, dict) and isinstance(lookup.get("variable"), str):
-                                    name_context["variable"] = lookup["variable"]
-                                    if group_key not in expanded_plot_names:
-                                        name_context["variable_suffix"] = f"_{lookup['variable']}"
-                                elif "variable" in variables:
-                                    raise ValueError(
-                                        f"Task '{task_name}': plot {group_key!r} "
-                                        "requires a variable lookup for its template."
-                                    )
+                            name_context = {
+                                **resolution_context,
+                                "group_key": display_names[section].get(group_key, group_key),
+                            }
+                            name_context["variable_suffix"] = ""
+                            section_lookups = variable_lookups.get(section, {})
+                            lookup = section_lookups.get(group_key, {})
+                            if isinstance(lookup, dict) and isinstance(lookup.get("variable"), str):
+                                name_context["variable"] = lookup["variable"]
+                                if group_key not in expanded_names[section]:
+                                    name_context["variable_suffix"] = f"_{lookup['variable']}"
+                            elif "variable" in variables:
+                                raise ValueError(
+                                    f"Task '{task_name}': {section} entry {group_key!r} "
+                                    "requires a variable lookup for its template."
+                                )
                             if isinstance(pairing, str):
                                 pair_name = pairing.removeprefix("pair_")
                                 name_context["pair_name"] = pair_name
@@ -1755,6 +2013,18 @@ class ConfigGenerator:
                                         )
                                     name_context["pair_first"], name_context["pair_second"] = parts[:2]
                             kwargs[field] = resolve_config_references(value, name_context)
+                        savename = kwargs.get("savename")
+                        if isinstance(savename, str) and "{{" not in savename:
+                            previous = savenames.get(savename)
+                            if previous is not None and (
+                                display_names[section].get(group_key, group_key) != group_key
+                                or display_names[section].get(previous, previous) != previous
+                            ):
+                                raise ValueError(
+                                    f"Task '{task_name}': {section} entries {previous!r} and "
+                                    f"{group_key!r} have the same savename {savename!r}."
+                                )
+                            savenames[savename] = group_key
 
                 if "prep" in task_config:
                     variables = meta.find_undeclared_variables(
