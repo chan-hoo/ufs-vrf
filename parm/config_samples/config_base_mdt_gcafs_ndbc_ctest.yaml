@@ -38,7 +38,7 @@ tasks:
       statistics:
         pair_gcafs_ndbc: [temp_stats, dewpoint_stats, wind_stats, pressure_stats]
       plots:
-        pair_gcafs_ndbc: [temp_spatial, wind_scatter]
+        pair_gcafs_ndbc: [spatial, scatter]
     variable_lookups: # variables can be found in config_mdt_var.yaml
       statistics:
         temp_stats: {variable: temperature_2m, observation: "{{ app.truth_obs_model | lower }}", model: "{{ app.forecast_type }}"}
@@ -46,8 +46,8 @@ tasks:
         wind_stats: {variable: wind_10m, observation: "{{ app.truth_obs_model | lower }}", model: "{{ app.forecast_type }}"}
         pressure_stats: {variable: pressure, observation: "{{ app.truth_obs_model | lower }}", model: "{{ app.forecast_type }}"}
       plots:
-        temp_spatial: {variable: temperature_2m, observation: "{{ app.truth_obs_model | lower }}", model: "{{ app.forecast_type }}"}
-        wind_scatter: {variable: wind_10m, observation: "{{ app.truth_obs_model | lower }}", model: "{{ app.forecast_type }}"}
+        spatial: {variable: temperature_2m, observation: "{{ app.truth_obs_model | lower }}", model: "{{ app.forecast_type }}"}
+        scatter: {variable: wind_10m, observation: "{{ app.truth_obs_model | lower }}", model: "{{ app.forecast_type }}"}
     hpc:
       memory_per_node: null
       nprocs: 4

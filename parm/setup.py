@@ -322,6 +322,60 @@ def config_reference_names(value: Any) -> set[str]:
     return names
 
 
+def expand_mdt_plot_lookups(task_config: dict, lookups: Any, task_name: str) -> None:
+    """Create one plot per lookup while retaining single-lookup plot names."""
+    if not isinstance(lookups, dict) or "plots" not in lookups:
+        return
+    entries = lookups["plots"]
+    if not isinstance(entries, dict):
+        return  # resolve_mdt_variables reports the invalid section.
+    plots = task_config.get("plots", {})
+    if not isinstance(plots, dict):
+        raise ValueError(f"Task '{task_name}': plots must be a mapping.")
+    for name in entries:
+        if name not in plots:
+            raise ValueError(f"Task '{task_name}': plots entry {name!r}: variable lookup refers to an unselected entry.")
+
+    expanded_plots = {}
+    expanded_lookups = {}
+    for name, plot in plots.items():
+        if name not in entries:
+            expanded_plots[name] = plot
+            continue
+        configured = entries[name]
+        multiple = isinstance(configured, list)
+        items = configured if multiple else [configured]
+        if not items:
+            raise ValueError(f"Task '{task_name}': plots entry {name!r} requires at least one variable lookup.")
+        for lookup in items:
+            context = f"Task '{task_name}': plots entry {name!r}"
+            if not isinstance(lookup, dict):
+                raise ValueError(f"{context}: variable lookup must be a mapping.")
+            lookup = deepcopy(lookup)
+            overrides = lookup.pop("kwargs", {})
+            if not isinstance(overrides, dict):
+                raise ValueError(f"{context}: variable lookup kwargs must be a mapping.")
+            variable = lookup.get("variable")
+            if multiple:
+                if not isinstance(variable, str) or not re.fullmatch(r"[A-Za-z0-9_][A-Za-z0-9_.-]*", variable):
+                    raise ValueError(f"{context}: each variable must be a valid plot-name component.")
+                output_name = f"{name}_{variable}"
+            else:
+                output_name = name
+            if output_name in expanded_plots or (output_name != name and output_name in plots):
+                raise ValueError(f"{context}: duplicate generated plot name {output_name!r}.")
+            item = deepcopy(plot)
+            if overrides:
+                if not isinstance(item, dict) or not isinstance(item.get("kwargs"), dict):
+                    raise ValueError(f"{context}: plot kwargs must be a mapping.")
+                deep_merge(item["kwargs"], overrides)
+            expanded_plots[output_name] = item
+            expanded_lookups[output_name] = lookup
+    if "plots" in task_config:
+        task_config["plots"] = expanded_plots
+    lookups["plots"] = expanded_lookups
+
+
 def resolve_mdt_variables(
     task_config: dict, lookups: Any, variable_path: Path, task_name: str,
 ) -> None:
@@ -1644,6 +1698,7 @@ class ConfigGenerator:
                     task_definition.get("variable_lookups", {}),
                     resolution_context,
                 )
+                expand_mdt_plot_lookups(task_config, variable_lookups, task_name)
                 resolve_mdt_variables(
                     task_config, variable_lookups,
                     self.script_dir / "config_mdt_var.yaml", task_name,
@@ -1672,6 +1727,16 @@ class ConfigGenerator:
                                     f"requires a pairing input for its {field}."
                                 )
                             name_context = {**resolution_context, "group_key": group_key}
+                            if section == "plots":
+                                plot_lookups = variable_lookups.get("plots", {})
+                                lookup = plot_lookups.get(group_key, {})
+                                if isinstance(lookup, dict) and isinstance(lookup.get("variable"), str):
+                                    name_context["variable"] = lookup["variable"]
+                                elif "variable" in variables:
+                                    raise ValueError(
+                                        f"Task '{task_name}': plot {group_key!r} "
+                                        "requires a variable lookup for its template."
+                                    )
                             if isinstance(pairing, str):
                                 pair_name = pairing.removeprefix("pair_")
                                 name_context["pair_name"] = pair_name

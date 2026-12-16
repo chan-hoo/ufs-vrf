@@ -38,16 +38,16 @@ tasks:
       statistics:
         model_comparison: [aod_stats]
       plots:
-        model_comparison: [aod_scatter, aod_spatial, aod_taylor, aod_timeseries_bias]
+        model_comparison: [scatter, spatial, taylor, timeseries_bias]
       save: [save_aeronet_obs, save_paired_gefs, save_paired_gcafs, save_model_comparison]
     variable_lookups: # variables can be found in config_mdt_var.yaml
       statistics:
         aod_stats: {variable: aod_550, observation: "{{ app.truth_obs_model | lower }}", model: "{{ app.forecast_type }}"}
       plots:
-        aod_scatter: {variable: aod_550, observation: "{{ app.truth_obs_model | lower }}", model: "{{ app.forecast_type }}"}
-        aod_spatial: {variable: aod_550, observation: "{{ app.truth_obs_model | lower }}", model: "{{ app.forecast_type }}"}
-        aod_taylor: {variable: aod_550, observation: "{{ app.truth_obs_model | lower }}", model: "{{ app.forecast_type }}"}
-        aod_timeseries_bias: {variable: aod_550, observation: "{{ app.truth_obs_model | lower }}", model: "{{ app.forecast_type }}"}
+        scatter: {variable: aod_550, observation: "{{ app.truth_obs_model | lower }}", model: "{{ app.forecast_type }}"}
+        spatial: {variable: aod_550, observation: "{{ app.truth_obs_model | lower }}", model: "{{ app.forecast_type }}"}
+        taylor: {variable: aod_550, observation: "{{ app.truth_obs_model | lower }}", model: "{{ app.forecast_type }}"}
+        timeseries_bias: {variable: aod_550, observation: "{{ app.truth_obs_model | lower }}", model: "{{ app.forecast_type }}"}
     hpc:
       memory_per_node: null
       nprocs: 4

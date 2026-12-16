@@ -528,261 +528,100 @@ statistics:
       mod_var: null
       savename: "{{ pair_name }}_{{ group_key }}.md"
 
+# Shared plots; variable names and optional kwargs come from variable_lookups.
 plots:
-  aod_spatial:
-    input: null  # Filled by setup.py.
-    type: "spatial_bias_scatter"
+  spatial:
+    input: null
+    type: spatial_bias_scatter
     kwargs:
-      savename: "{{ pair_name }}_{{ group_key }}.png"
-      title: "{{ app.forecast_type | upper }} AOD Bias"
-      resolution: "10m"
+      savename: '{{ pair_name }}_{{ group_key }}.png'
+      title: '{{ app.forecast_type | upper }} vs {{ app.truth_obs_model | upper }} Bias {{ variable | upper }}'
+      resolution: 10m
       states:
-        edgecolor: "gray"
+        edgecolor: gray
         linewidth: 0.5
-        linestyle: ":"
-      style: "pivotal_weather"
-      discrete: false
-      cbar_label: "AOD Bias (Model - Obs)"
+        linestyle: ':'
       col1: null
       col2: null
-      fact: 0.2
-      vmin: -0.5
-      vmax: 0.5
-      col_wrap: 2
-  # Scatter, timeseries and Taylor classes accept several model variables,
-  # so both models are drawn on one shared axis per figure.
-  aod_scatter:
-    input: null  # Filled by setup.py.
-    type: "scatter"
+      cbar_label: '{{ variable | upper }} Bias (Model - Obs)'
+  scatter:
+    input: null
+    type: scatter
     kwargs:
-      savename: "{{ pair_name }}_{{ group_key }}.png"
+      savename: '{{ pair_name }}_{{ group_key }}.png'
       var1: null
       var2: null
-      title: "{{ app.forecast_type | upper }} vs {{ app.truth_obs_model | upper }} AOD"
-      edgecolors: 'black'
-      linewidths: 0.1
+      title: '{{ app.forecast_type | upper }} vs {{ app.truth_obs_model | upper }} {{ variable | upper }}'
       alpha: 0.7
-  aod_taylor:
-    input: null  # Filled by setup.py.
-    type: "taylor"
+  taylor:
+    input: null
+    type: taylor
     kwargs:
-      savename: "{{ pair_name }}_{{ group_key }}.png"
-      title: "{{ app.forecast_type | upper }} vs {{ app.truth_obs_model | upper }} AOD"
+      savename: '{{ pair_name }}_{{ group_key }}.png'
+      title: '{{ app.forecast_type | upper }} vs {{ app.truth_obs_model | upper }} {{ variable | upper }}'
       col1: null
       col2: null
-      label1: "AERONET AOD"
-  aod_timeseries_bias:
-    input: null  # Filled by setup.py.
-    type: "timeseriesstat"
+      label1: '{{ app.truth_obs_model | upper }} {{ variable | upper }}'
+  timeseries_bias:
+    input: null
+    type: timeseriesstat
     kwargs:
-      savename: "{{ pair_name }}_{{ group_key }}.png"
-      title: "{{ app.forecast_type | upper }} vs {{ app.truth_obs_model | upper }} AOD Bias"
+      savename: '{{ pair_name }}_{{ group_key }}.png'
+      title: '{{ app.forecast_type | upper }} vs {{ app.truth_obs_model | upper }} Bias {{ variable | upper }}'
       var1: null
       var2: null
-      freq: "3h"
-  aod_timeseries_rmse:
-    input: null  # Filled by setup.py.
-    type: "timeseriesstat"
+      freq: 3h
+  timeseries_rmse:
+    input: null
+    type: timeseriesstat
     kwargs:
-      savename: "{{ pair_name }}_{{ group_key }}.png"
-      title: "{{ app.forecast_type | upper }} vs {{ app.truth_obs_model | upper }} AOD RMSE"
+      savename: '{{ pair_name }}_{{ group_key }}.png'
+      title: '{{ app.forecast_type | upper }} vs {{ app.truth_obs_model | upper }} RMSE {{ variable | upper }}'
       var1: null
       var2: null
-      freq: "3h"
-      stat: "rmse"
+      freq: 3h
+      stat: rmse
       markersize: 1
-  pm25_spatial:
-    input: null  # Filled by setup.py.
-    type: "spatial_bias_scatter"
+  conditional_quantile:
+    input: null
+    type: conditional_quantile
     kwargs:
-      savename: "{{ pair_name }}_{{ group_key }}.png"
-      title: "{{ app.forecast_type | upper }} vs {{ app.truth_obs_model | upper }} PM2.5 Bias"
-      resolution: "10m"
-      states:
-        edgecolor: "gray"
-        linewidth: 0.5
-        linestyle: ":"
-      col1: null
-      col2: null
-      cbar_kwargs:
-        label: "PM2.5 Bias (Model - Obs, µg m-3)"
-      # Paired point data carries both longitude/lon aliases; pick explicitly.
-      lon_coord: "longitude"
-      lat_coord: "latitude"
-  pm25_scatter:
-    input: null  # Filled by setup.py.
-    type: "scatter"
-    kwargs:
-      var1: null
-      var2: null
-      savename: "{{ pair_name }}_{{ group_key }}.png"
-      title: "{{ app.forecast_type | upper }} vs {{ app.truth_obs_model | upper }} PM2.5"
-      alpha: 0.7
-  pm25_timeseries:
-    input: null  # Filled by setup.py.
-    type: "timeseriesstat"
-    kwargs:
-      var1: null
-      var2: null
-      savename: "{{ pair_name }}_{{ group_key }}.png"
-      title: "{{ app.forecast_type | upper }} vs {{ app.truth_obs_model | upper }} PM2.5 Bias over Time"
-      freq: "3h"
-  sst_spatial:
-    input: null  # Filled by setup.py.
-    type: "spatial_bias_scatter"
-    kwargs:
-      savename: "{{ pair_name }}_{{ group_key }}.png"
-      title: "{{ app.forecast_type | upper }} vs. {{ app.truth_obs_model | upper }} SST Bias"
-      resolution: "10m"
-      states:
-        edgecolor: "gray"
-        linewidth: 0.5
-        linestyle: ":"
-      col1: null
-      col2: null
-      cbar_kwargs:
-        label: "SST Bias (Model - Obs, K)"
-      lon_coord: "longitude"
-      lat_coord: "latitude"
-  swdown_scatter:
-    input: null  # Filled by setup.py.
-    type: "scatter"
-    kwargs:
-      var1: null
-      var2: null
-      savename: "{{ pair_name }}_{{ group_key }}.png"
-      title: "{{ app.forecast_type | upper }} vs {{ app.truth_obs_model | upper }} Downwelling Shortwave"
-      alpha: 0.4
-  swdown_spatial:
-    input: null  # Filled by setup.py.
-    type: "spatial_bias_scatter"
-    kwargs:
-      savename: "{{ pair_name }}_{{ group_key }}.png"
-      title: "{{ app.forecast_type | upper }} vs {{ app.truth_obs_model | upper }} SW Down Bias"
-      resolution: "10m"
-      states:
-        edgecolor: "gray"
-        linewidth: 0.5
-        linestyle: ":"
-      col1: null
-      col2: null
-      cbar_kwargs:
-        label: "SW Down Bias (Model - Obs, W m-2)"
-      lon_coord: "longitude"
-      lat_coord: "latitude"
-  temp_conditional_quantile:
-    input: null  # Filled by setup.py.
-    type: "conditional_quantile"
-    kwargs:
-      savename: "{{ pair_name }}_{{ group_key }}.png"
+      savename: '{{ pair_name }}_{{ group_key }}.png'
       obs_col: null
       mod_col: null
-  temp_radar:
-    input: null  # Filled by setup.py.
-    type: "radar"
+  radar:
+    input: null
+    type: radar
     kwargs:
-      savename: "{{ pair_name }}_{{ group_key }}.png"
+      savename: '{{ pair_name }}_{{ group_key }}.png'
       obs_col: null
       mod_cols: null
-  temp_scatter:
-    input: null  # Filled by setup.py.
-    type: "scatter"
+  timeseries:
+    input: null
+    type: timeseries
     kwargs:
-      savename: "{{ pair_name }}_{{ group_key }}.png"
-      x: null
-      y: null
-      title: "{{ app.forecast_type | upper }} vs. {{ app.truth_obs_model | upper }} Temperature"
-  temp_spatial:
-    input: null  # Filled by setup.py.
-    type: "spatial_bias_scatter"
-    kwargs:
-      savename: "{{ pair_name }}_{{ group_key }}.png"
-      title: "{{ app.forecast_type | upper }} vs. {{ app.truth_obs_model | upper }} 2m Temperature Bias"
-      resolution: "10m"
-      states:
-        edgecolor: "gray"
-        linewidth: 0.5
-        linestyle: ":"
-      col1: null
-      col2: null
-      cbar_kwargs:
-        label: "T Bias (Model - Obs, K)"
-      lon_coord: "longitude"
-      lat_coord: "latitude"
-  temp_taylor:
-    input: null  # Filled by setup.py.
-    type: "taylor"
-    kwargs:
-      savename: "{{ pair_name }}_{{ group_key }}.png"
-      col1: null
-      col2: null
-      label1: "{{ app.forecast_type | upper }} vs {{ app.truth_obs_model | upper }}"
-  temp_timeseries:
-    input: null  # Filled by setup.py.
-    type: "timeseries"
-    kwargs:
-      savename: "{{ pair_name }}_{{ group_key }}.png"
+      savename: '{{ pair_name }}_{{ group_key }}.png'
       spatial_mean: true
       columns:
         obs_col:
-          label: "{{ app.truth_obs_model | upper }}"
-          color: "black"
+          label: '{{ app.truth_obs_model | upper }}'
+          color: black
         mod_col:
-          label: "{{ app.forecast_type | upper }}"
-          color: "green"
-  temp_vertical_profile:
-    input: null  # Filled by setup.py.
-    type: "profile"
+          label: '{{ app.forecast_type | upper }}'
+          color: green
+  vertical_profile:
+    input: null
+    type: profile
     kwargs:
-      savename: "{{ pair_name }}_{{ group_key }}.png"
-      var2: "press"                  # Pressure Level on Y-axis
+      savename: '{{ pair_name }}_{{ group_key }}.png'
+      var2: press
       columns:
         obs_col:
-          label: "{{ app.truth_obs_model | upper }}"
-          color: "black"
+          label: '{{ app.truth_obs_model | upper }}'
+          color: black
         mod_col:
-          label: "{{ app.forecast_type | upper }}"
-          color: "red"
-  wind_conditional_quantile:
-    input: null  # Filled by setup.py.
-    type: "conditional_quantile"
-    kwargs:
-      savename: "{{ pair_name }}_{{ group_key }}.png"
-      obs_col: null
-      mod_col: null
-  wind_scatter:
-    input: null  # Filled by setup.py.
-    type: "scatter"
-    kwargs:
-      var1: null
-      var2: null
-      savename: "{{ pair_name }}_{{ group_key }}.png"
-      title: "{{ app.forecast_type | upper }} vs. {{ app.truth_obs_model | upper }} 10m Wind Speed"
-      alpha: 0.5
-  wind_spatial:
-    input: null  # Filled by setup.py.
-    type: "spatial_bias_scatter"
-    kwargs:
-      savename: "{{ pair_name }}_{{ group_key }}.png"
-      title: "{{ app.forecast_type | upper }} vs. {{ app.truth_obs_model | upper }} 10m Wind Speed"
-      resolution: "10m"
-      states:
-        edgecolor: "gray"
-        linewidth: 0.5
-        linestyle: ":"
-      col1: null
-      col2: null
-      fact: 0.03
-  wind_timeseries:
-    input: null # Filled by setup.py.
-    type: "timeseriesstat"
-    kwargs:
-      savename: "{{ pair_name }}_{{ group_key }}.png"
-      var1: null
-      var2: null
-      freq: "3h"
-      stat: "rmse"
-      markersize: 1
+          label: '{{ app.forecast_type | upper }}'
+          color: red
 
 save:
   save_aeronet_obs:

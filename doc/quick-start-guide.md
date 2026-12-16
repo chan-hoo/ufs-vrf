@@ -154,8 +154,8 @@ groups:
     pair_one_average: [temp_stats, dewpoint_stats]
     pair_two: [wind_stats]
   plots:
-    pair_one: [wind_scatter]
-    model_comparison: [temp_spatial]
+    pair_one: [scatter]
+    model_comparison: [spatial]
 ```
 
 Lists of input mappings are also supported, as is the compact form
@@ -173,7 +173,7 @@ tasks:
       statistics:
         temp_stats: {variable: temperature_2m, observation: ghcnh, model: gcafs}
       plots:
-        temp_spatial: {variable: temperature_2m, observation: ghcnh, model: gcafs}
+        spatial: {variable: temperature_2m, observation: ghcnh, model: gcafs}
 ```
 
 Setup fills `obs_var`/`mod_var` for statistics, or `var1`/`var2` and
@@ -186,6 +186,26 @@ and model; setup does not infer them from the assigned pairing. Update the
 lookup when changing an entry to use another pairing, and define the names in
 `config_mdt_var.yaml`. Derived wind-component mappings for point observations
 require both wind speed and direction.
+
+Plots use shared definitions such as `spatial` and `scatter`. Their titles can
+include `{{ variable }}`, the lookup's variable key. To generate the same plot
+for multiple variables on its selected input, provide a list of lookups:
+
+```yaml
+variable_lookups:
+  plots:
+    spatial:
+      - {variable: temperature_2m, observation: ghcnh, model: gcafs}
+      - variable: wind_10m
+        observation: ghcnh
+        model: gcafs
+        kwargs: {vmin: -1, vmax: 1}
+```
+
+Setup names these plots `spatial_temperature_2m` and `spatial_wind_10m`, so
+their output filenames differ. A single mapping keeps the name `spatial`.
+Optional `kwargs` override the shared plot settings for that lookup. Update
+older configurations to use shared names such as `spatial` and `scatter`.
 
 In a statistics or plot `kwargs.savename`, use `{{ pair_name }}` for the
 selected input name without its leading `pair_` (if present), and
@@ -234,7 +254,7 @@ and resolutions requested by the plots in Cartopy's standard directory layout.
 Missing features can still trigger Cartopy downloads.
 Set a spatial plot's `kwargs.resolution` in `config_mdt.yaml` to `"110m"`,
 `"50m"`, or `"10m"` to choose the Natural Earth scale. The sample
-`temp_spatial` plot uses `"10m"`; its matching shapefiles must be staged.
+`spatial` plot uses `"10m"`; its matching shapefiles must be staged.
 State borders use the `admin_1_states_provinces_lines` dataset to avoid
 redrawing coastal edges. Stage that dataset at the selected resolution too;
 the existing `states` color and line-width settings still apply.
