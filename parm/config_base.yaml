@@ -24,7 +24,6 @@ tasks:
   mdt_prep:
     groups:
       data: [gfs_temp, igra2_obs]
-      prep: [store_dir, summary_file]
     hpc:
       memory_per_node: null
       nprocs: 1
@@ -33,13 +32,12 @@ tasks:
   mdt_analysis:
     groups:
       data: [gfs_temp, igra2_obs]
-      prep: [store_dir, summary_file]
       pairing: [pair_gfs_igra]
       reductions: [gfs_igra_profile_average]
       statistics:
-        pair_gfs_igra: [temp_stats]
+        gfs_igra_profile_average: [temp_stats]
       plots:
-        pair_gfs_igra: [temp_vertical_profile]
+        gfs_igra_profile_average: [temp_vertical_profile]
     variable_lookups: # variables can be found in config_mdt_var.yaml
       statistics:
         temp_stats: {variable: temperature, observation: "{{ app.truth_obs_model | lower }}", model: "{{ app.forecast_type }}"}

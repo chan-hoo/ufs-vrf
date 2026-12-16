@@ -184,7 +184,7 @@ data:
     zarr_store:
       enabled: true
       backend: "icechunk"
-      icechunk_url: "./zarr_stores/gfs_pressure_icechunk"
+      icechunk_url: "./zarr_stores/gfs_temp_icechunk"
       max_scan_attempts: 5
       network_timeout: 60.0
       max_concurrent_requests: 16
