@@ -528,6 +528,11 @@ class MDTSetupTests(unittest.TestCase):
         base["task_list"] = ["mdt_analysis"]
         groups = base["tasks"]["mdt_analysis"]["groups"]
         groups["pairing"] = [first, second]
+        lookup = {"variable": "temperature_2m", "observation": "ghcnh", "model": "gcafs"}
+        base["tasks"]["mdt_analysis"]["variable_lookups"] = {
+            "statistics": {name: lookup for name in ("temp_stats", "dewpoint_stats", "wind_stats")},
+            "plots": {name: lookup for name in ("wind_scatter", "temp_spatial")},
+        }
         cases = (
             (
                 {first: ["temp_stats", "dewpoint_stats"], second: ["wind_stats"]},
@@ -662,6 +667,7 @@ class MDTSetupTests(unittest.TestCase):
         base = deepcopy(self.base)
         base["task_list"] = ["mdt_analysis"]
         groups = base["tasks"]["mdt_analysis"]["groups"]
+        groups["pairing"] = ["pair_gcafs_ghcnh"]
         for section, entry in (("statistics", "temp_stats"), ("plots", "temp_spatial")):
             for assignment in (
                 {"missing_pair": [entry]},
@@ -672,8 +678,8 @@ class MDTSetupTests(unittest.TestCase):
                     invalid["tasks"]["mdt_analysis"]["groups"][section] = assignment
                     with self.assertRaisesRegex(
                         ValueError,
-                        f"Task 'mdt_analysis': {section} pairing 'missing_pair' "
-                        "is not selected in pairing",
+                        f"Task 'mdt_analysis': {section} input 'missing_pair' "
+                        "is not selected in pairing, reductions, or combine",
                     ):
                         self.generate(invalid)
         for assignments, error in (
@@ -989,6 +995,75 @@ class MDTSetupTests(unittest.TestCase):
             output["reductions"]["gfs_igra_profile_average"],
             self.mdt["reductions"]["gfs_igra_profile_average"],
         )
+        self.assertEqual(output["statistics"]["temp_stats"]["input"], "gfs_igra_profile_average")
+        self.assertEqual(output["plots"]["temp_vertical_profile"]["input"], "gfs_igra_profile_average")
+
+    def test_statistics_and_plots_select_pairing_reduction_and_combine(self):
+        base = deepcopy(self.base)
+        base["task_list"] = ["mdt_analysis"]
+        task = base["tasks"]["mdt_analysis"]
+        task["groups"] = {
+            "statistics": {
+                "pair_gfs_igra": ["dewpoint_stats"],
+                "gfs_igra_profile_average": ["temp_stats"],
+                "model_comparison": ["aod_stats"],
+            },
+            "plots": [
+                "pair_gfs_igra:[wind_scatter]",
+                {"gfs_igra_profile_average": ["temp_vertical_profile"]},
+                {"model_comparison": ["temp_taylor"]},
+            ],
+            "combine": ["model_comparison"],
+            "reductions": ["gfs_igra_profile_average"],
+            "pairing": ["pair_gfs_igra"],
+        }
+        lookup = {"variable": "temperature", "observation": "igra", "model": "gfs"}
+        task["variable_lookups"] = {
+            "statistics": {name: lookup for name in ("dewpoint_stats", "temp_stats", "aod_stats")},
+            "plots": {name: lookup for name in ("wind_scatter", "temp_vertical_profile", "temp_taylor")},
+        }
+        self.generate(base)
+        output = yaml.safe_load((self.directory / "config_mdt_analysis.yaml").read_text())
+        self.assertEqual(
+            {name: entry["input"] for name, entry in output["statistics"].items()},
+            {"dewpoint_stats": "pair_gfs_igra", "temp_stats": "gfs_igra_profile_average",
+             "aod_stats": "model_comparison"},
+        )
+        self.assertEqual(
+            {name: entry["input"] for name, entry in output["plots"].items()},
+            {"wind_scatter": "pair_gfs_igra", "temp_vertical_profile": "gfs_igra_profile_average",
+             "temp_taylor": "model_comparison"},
+        )
+        self.assertEqual(
+            output["plots"]["temp_taylor"]["kwargs"]["label1"], "MODEL vs COMPARISON",
+        )
+
+    def test_statistics_and_plots_reject_unselected_or_ambiguous_inputs(self):
+        for section in ("statistics", "plots"):
+            for input_name in ("gfs_igra_profile_average", "model_comparison"):
+                with self.subTest(section=section, input_name=input_name):
+                    base = deepcopy(self.base)
+                    base["task_list"] = ["mdt_analysis"]
+                    task = base["tasks"]["mdt_analysis"]
+                    task["groups"] = {section: {input_name: []}}
+                    task["variable_lookups"] = {}
+                    with self.assertRaisesRegex(ValueError, "is not selected in pairing, reductions, or combine"):
+                        self.generate(base)
+        base = deepcopy(self.base)
+        base["task_list"] = ["mdt_analysis"]
+        task = base["tasks"]["mdt_analysis"]
+        task["groups"] = {
+            "pairing": ["pair_gfs_igra"],
+            "reductions": ["pair_gfs_igra"],
+            "statistics": {"pair_gfs_igra": ["temp_stats"]},
+        }
+        mdt = deepcopy(self.mdt)
+        mdt["reductions"]["pair_gfs_igra"] = deepcopy(
+            mdt["reductions"]["gfs_igra_profile_average"]
+        )
+        (self.directory / "config_mdt.yaml").write_text(yaml.safe_dump(mdt))
+        with self.assertRaisesRegex(ValueError, "input 'pair_gfs_igra' is ambiguous"):
+            self.generate(base, script_dir=self.directory)
 
     def test_selected_mdt_sections_and_existing_task(self):
         sample = ROOT / "parm" / "config_samples" / "config_base_hrrrcast_hrrr_ctest.yaml"

@@ -1529,13 +1529,13 @@ class ConfigGenerator:
                             assignments = {}
                             for entry in entries:
                                 if isinstance(entry, str):
-                                    pairing, separator, value = entry.partition(":")
+                                    input_name, separator, value = entry.partition(":")
                                     if not separator:
                                         raise ValueError(
                                             f"Task '{task_name}': invalid {section} assignment {entry!r}."
                                         )
                                     try:
-                                        entry = {pairing.strip(): yaml.safe_load(value)}
+                                        entry = {input_name.strip(): yaml.safe_load(value)}
                                     except yaml.YAMLError as exc:
                                         raise ValueError(
                                             f"Task '{task_name}': invalid {section} assignment {entry!r}."
@@ -1544,30 +1544,37 @@ class ConfigGenerator:
                                     raise ValueError(
                                         f"Task '{task_name}': invalid {section} assignment {entry!r}."
                                     )
-                                for pairing, selected in entry.items():
+                                for input_name, selected in entry.items():
                                     if (
-                                        not isinstance(pairing, str)
+                                        not isinstance(input_name, str)
                                         or not isinstance(selected, list)
                                         or not all(isinstance(name, str) for name in selected)
                                     ):
                                         raise ValueError(
                                             f"Task '{task_name}': invalid {section} assignment {entry!r}."
                                         )
-                                    selected_pairings = group_names.get("pairing")
-                                    if (
-                                        not isinstance(selected_pairings, list)
-                                        or pairing not in selected_pairings
-                                    ):
+                                    input_sections = [
+                                        input_section
+                                        for input_section in ("pairing", "reductions", "combine")
+                                        if isinstance(group_names.get(input_section), list)
+                                        and input_name in group_names[input_section]
+                                    ]
+                                    if not input_sections:
                                         raise ValueError(
-                                            f"Task '{task_name}': {section} pairing {pairing!r} "
-                                            "is not selected in pairing."
+                                            f"Task '{task_name}': {section} input {input_name!r} "
+                                            "is not selected in pairing, reductions, or combine."
+                                        )
+                                    if len(input_sections) > 1:
+                                        raise ValueError(
+                                            f"Task '{task_name}': {section} input {input_name!r} "
+                                            f"is ambiguous across sections {input_sections}."
                                         )
                                     for name in selected:
                                         if name in assignments:
                                             raise ValueError(
                                                 f"Task '{task_name}': duplicate {section} entry {name!r}."
                                             )
-                                        assignments[name] = pairing
+                                        assignments[name] = input_name
                             names = list(assignments)
                     if not isinstance(names, list) or not all(
                         isinstance(name, str) for name in names
@@ -1589,12 +1596,12 @@ class ConfigGenerator:
                         name: deepcopy(source[name]) for name in names
                     }
                     if assignments is not None:
-                        for name, pairing in assignments.items():
+                        for name, input_name in assignments.items():
                             if not isinstance(task_config[section][name], dict):
                                 raise ValueError(
                                     f"Task '{task_name}': {section} entry {name!r} must be a mapping."
                                 )
-                            task_config[section][name]["input"] = pairing
+                            task_config[section][name]["input"] = input_name
 
                 resolution_context: dict[str, Any] = {
                     **self.config["nco_vars"],

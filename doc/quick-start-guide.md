@@ -140,26 +140,28 @@ of base configuration groups.
 The default MDT prep summary is named `prep_summary_<observation>.json`, using
 the lowercase `app.truth_obs_model` from `config_base.yaml`.
 
-For MDT `statistics` and `plots`, select entries by pairing to set their
-`input` in the generated configuration. Pairings must also be selected in
-the `pairing` group; an entry can be assigned to only one pairing per task.
-For example:
+For MDT `statistics` and `plots`, select entries by input to set their
+`input` in the generated configuration. Inputs must be selected in `pairing`,
+`reductions`, or `combine` and have unique names across those sections. An
+entry can be assigned to only one input per task. For example:
 
 ```yaml
 groups:
   pairing: [pair_one, pair_two]
+  reductions: [pair_one_average]
+  combine: [model_comparison]
   statistics:
-    pair_one: [temp_stats, dewpoint_stats]
+    pair_one_average: [temp_stats, dewpoint_stats]
     pair_two: [wind_stats]
   plots:
     pair_one: [wind_scatter]
-    pair_two: [temp_spatial]
+    model_comparison: [temp_spatial]
 ```
 
-Lists of pairing mappings are also supported, as is the compact form
-`pair_one:[temp_stats, dewpoint_stats]` (alone or in a list). Existing lists
+Lists of input mappings are also supported, as is the compact form
+`pair_one_average:[temp_stats, dewpoint_stats]` (alone or in a list). Existing lists
 of entry names remain supported but require a non-null `input` in each selected
-`config_mdt.yaml` entry. Pairing assignments fill or override that `input`.
+`config_mdt.yaml` entry. Input assignments fill or override that `input`.
 
 An MDT task can use `variable_lookups` in `config_base.yaml` to fill variable
 fields from `config_mdt_var.yaml` during setup:
@@ -186,7 +188,7 @@ lookup when changing an entry to use another pairing, and define the names in
 require both wind speed and direction.
 
 In a statistics or plot `kwargs.savename`, use `{{ pair_name }}` for the
-input pairing name without its leading `pair_` (if present), and
+selected input name without its leading `pair_` (if present), and
 `{{ group_key }}` for the statistics or plot entry name. For example,
 `{{ pair_name }}_{{ group_key }}.md` produces
 `gcafs_ghcnh_temp_stats.md` for `pair_gcafs_ghcnh` and `temp_stats`.
@@ -194,7 +196,8 @@ Other filenames remain unchanged.
 
 Plot `kwargs` templates, including nested column labels, can use `{{ pair_first }}` and
 `{{ pair_second }}` for the first two underscore-separated parts of the input
-pairing name, after removing the optional `pair_` prefix. Any remaining
+name, after removing the optional `pair_` prefix. For reductions and combined
+inputs, these names come from the selected input name, not its upstream sources. Any remaining
 `pair_info` is excluded from these names: `pair_gfs_ishlite_t10m` gives `gfs`
 and `ishlite`. The info suffix may be omitted. Use the Jinja `upper` filter
 to capitalize the names; keep the variable and plot description in the title
