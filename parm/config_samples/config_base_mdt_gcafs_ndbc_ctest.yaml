@@ -46,7 +46,11 @@ tasks:
         wind_stats: {variable: wind_10m, observation: "{{ app.truth_obs_model | lower }}", model: "{{ app.forecast_type }}"}
         pressure_stats: {variable: pressure, observation: "{{ app.truth_obs_model | lower }}", model: "{{ app.forecast_type }}"}
       plots:
-        spatial: {variable: temperature_2m, observation: "{{ app.truth_obs_model | lower }}", model: "{{ app.forecast_type }}"}
+        spatial:
+          variable: temperature_2m
+          observation: "{{ app.truth_obs_model | lower }}"
+          model: "{{ app.forecast_type }}"
+          kwargs: {lon_coord: longitude, lat_coord: latitude}
         scatter: {variable: wind_10m, observation: "{{ app.truth_obs_model | lower }}", model: "{{ app.forecast_type }}"}
     hpc:
       memory_per_node: null

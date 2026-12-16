@@ -481,6 +481,10 @@ class MDTSetupTests(unittest.TestCase):
                 plots = yaml.safe_load((self.directory / "config_mdt_analysis.yaml").read_text())["plots"]
                 self.assertEqual(set(plots), expected)
                 self.assertTrue(all(plot["input"] == f"pair_gcafs_{observation}" for plot in plots.values()))
+                self.assertEqual(
+                    (plots["spatial"]["kwargs"]["lon_coord"], plots["spatial"]["kwargs"]["lat_coord"]),
+                    ("longitude", "latitude"),
+                )
 
     def test_variable_lookups_use_mapping_and_preserve_unmapped_fields(self):
         variables = yaml.safe_load(

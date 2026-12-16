@@ -44,7 +44,11 @@ tasks:
         swdown_stats: {variable: swdown, observation: "{{ app.truth_obs_model | lower }}", model: "{{ app.forecast_type }}"}
         lwdown_stats: {variable: lwdown, observation: "{{ app.truth_obs_model | lower }}", model: "{{ app.forecast_type }}"}
       plots:
-        spatial: {variable: swdown, observation: "{{ app.truth_obs_model | lower }}", model: "{{ app.forecast_type }}"}
+        spatial:
+          variable: swdown
+          observation: "{{ app.truth_obs_model | lower }}"
+          model: "{{ app.forecast_type }}"
+          kwargs: {lon_coord: longitude, lat_coord: latitude}
         scatter: {variable: swdown, observation: "{{ app.truth_obs_model | lower }}", model: "{{ app.forecast_type }}"}
     hpc:
       memory_per_node: null

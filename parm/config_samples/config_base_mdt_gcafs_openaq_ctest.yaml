@@ -43,7 +43,11 @@ tasks:
       statistics:
         pm25_stats: {variable: pm25, observation: "{{ app.truth_obs_model | lower }}", model: "{{ app.forecast_type }}"}
       plots:
-        spatial: {variable: pm25, observation: "{{ app.truth_obs_model | lower }}", model: "{{ app.forecast_type }}"}
+        spatial:
+          variable: pm25
+          observation: "{{ app.truth_obs_model | lower }}"
+          model: "{{ app.forecast_type }}"
+          kwargs: {lon_coord: longitude, lat_coord: latitude}
         scatter: {variable: pm25, observation: "{{ app.truth_obs_model | lower }}", model: "{{ app.forecast_type }}"}
         timeseries_bias: {variable: pm25, observation: "{{ app.truth_obs_model | lower }}", model: "{{ app.forecast_type }}"}
     hpc:

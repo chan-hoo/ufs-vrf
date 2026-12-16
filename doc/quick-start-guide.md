@@ -206,6 +206,9 @@ Setup names these plots `spatial_temperature_2m` and `spatial_wind_10m`, so
 their output filenames differ. A single mapping keeps the name `spatial`.
 Optional `kwargs` override the shared plot settings for that lookup. Update
 older configurations to use shared names such as `spatial` and `scatter`.
+If paired data contains both `longitude`/`latitude` and `lon`/`lat`, set
+`kwargs: {lon_coord: longitude, lat_coord: latitude}` on the spatial lookup,
+using the coordinate names appropriate for that input.
 
 In a statistics or plot `kwargs.savename`, use `{{ pair_name }}` for the
 selected input name without its leading `pair_` (if present), and
