@@ -181,13 +181,6 @@ data:
         TMP: "temperature"
       offset:
         temperature: -273.15      # Kelvin to Celsius
-    zarr_store:
-      enabled: true
-      backend: "icechunk"
-      icechunk_url: "./zarr_stores/gfs_temp_icechunk"
-      max_scan_attempts: 5
-      network_timeout: 60.0
-      max_concurrent_requests: 16
 
   gfs_t2m:
     type: "gfs"
