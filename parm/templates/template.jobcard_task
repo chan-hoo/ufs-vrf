@@ -118,10 +118,8 @@ export RUN="${RUN:-{{ RUN }}}"
 export COMINhrrrcast="${COMINhrrrcast:-{{ COMINhrrrcast }}}"
 {%- elif forecast_type == "eagle" and task_name == "prewxvx" and COMINeagle is not none %}
 export COMINeagle="${COMINeagle:-{{ COMINeagle }}}"
-{%- elif forecast_type == "gcafs" %}
-  {%- if COMINgcafs is not none %}
+{%- elif forecast_type == "gcafs" and COMINgcafs is not none %}
 export COMINgcafs="${COMINgcafs:-{{ COMINgcafs }}}"
-  {%- endif %}
 {%- elif forecast_type == "gcafs_gefs" %}
   {%- if COMINgcafs is not none %}
 export COMINgcafs="${COMINgcafs:-{{ COMINgcafs }}}"
@@ -129,13 +127,8 @@ export COMINgcafs="${COMINgcafs:-{{ COMINgcafs }}}"
   {%- if COMINgefs is not none %}
 export COMINgefs="${COMINgefs:-{{ COMINgefs }}}"
   {%- endif %}
-{%- elif forecast_type == "gefs" %}
-  {%- if COMINgefs is not none %}
+{%- elif forecast_type == "gefs" and COMINgefs is not none %}
 export COMINgefs="${COMINgefs:-{{ COMINgefs }}}"
-  {%- endif %}
-  {%- if task_name.startswith("mdt_") and COMINgcafs is not none %}
-export COMINgcafs="${COMINgcafs:-{{ COMINgcafs }}}"
-  {%- endif %}
 {%- elif forecast_type == "gfs" and task_name in comin_tasks and COMINgfs is not none %}
 export COMINgfs="${COMINgfs:-{{ COMINgfs }}}"
 {%- elif forecast_type == "global_workflow" and task_name in comin_tasks and COMINglobal_workflow is not none %}
