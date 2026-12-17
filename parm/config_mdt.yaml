@@ -448,10 +448,14 @@ reductions:
     # Collapses ONLY the spatial station dimensions, keeping vertical levels intact
     dim: "node"
 
-# Variable fields and metrics are filled from task variable_lookups.
+# Variable fields, metrics, and the region mask are filled from task variable_lookups.
+# setup.py adds the mask to upstream pairings and {region} to output filenames.
+# Regional statistics cannot share a pairing across masks or follow a reduction.
 statistics:
   stats:
     input: null  # Filled by setup.py.
+    region_mask: null
+    regions: all
     metrics: null
     kwargs:
       obs_var: null

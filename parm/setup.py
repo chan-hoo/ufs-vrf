@@ -563,6 +563,11 @@ def resolve_mdt_variables(
             mapping = variables.get(variable_name)
             if not isinstance(mapping, dict):
                 raise ValueError(f"{context}: unknown variable mapping {variable_name!r} in {variable_path}.")
+            if section == "statistics" and "region_mask" in item and item["region_mask"] is None:
+                mask = mapping.get("region_mask")
+                if mask is not None and (not isinstance(mask, str) or not mask.strip()):
+                    raise ValueError(f"{context}: variable {variable_name!r} has an invalid region_mask in {variable_path}.")
+                item["region_mask"] = mask
             if section == "statistics" and "metrics" in item and item["metrics"] is None:
                 metrics = mapping.get("metrics")
                 if not isinstance(metrics, list) or not metrics or not all(
@@ -639,6 +644,60 @@ def resolve_mdt_variables(
                     f"Task '{task_name}': statistics entry {name!r} has unresolved metrics; "
                     "specify variable_lookups in config_base.yaml."
                 )
+
+
+def configure_mdt_statistics_regions(task_config: dict, task_name: str) -> None:
+    """Apply statistics masks to upstream pairings and name regional outputs."""
+    pairings = task_config.get("pairing", {})
+    combinations = task_config.get("combine", {})
+    reductions = task_config.get("reductions", {})
+
+    def apply_mask(name: str, mask: str, visited: set[str]) -> None:
+        if name in visited:
+            raise ValueError(f"Task '{task_name}': cyclic statistics input {name!r}.")
+        visited = visited | {name}
+        if name in pairings:
+            pairing = pairings[name]
+            existing = pairing.get("mask")
+            if existing is not None and existing != mask:
+                raise ValueError(
+                    f"Task '{task_name}': pairing {name!r} has conflicting region masks "
+                    f"{existing!r} and {mask!r}."
+                )
+            pairing["mask"] = mask
+        elif name in combinations:
+            sources = combinations[name].get("sources")
+            if not isinstance(sources, list) or not sources or not all(isinstance(source, str) for source in sources):
+                raise ValueError(f"Task '{task_name}': combine entry {name!r} requires source inputs.")
+            for source in sources:
+                apply_mask(source, mask, visited)
+        elif name in reductions:
+            raise ValueError(
+                f"Task '{task_name}': regional statistics cannot use reduction {name!r}; "
+                "reductions may discard region labels."
+            )
+        else:
+            raise ValueError(f"Task '{task_name}': regional statistics input {name!r} has no upstream pairing.")
+
+    for name, item in task_config.get("statistics", {}).items():
+        kwargs = item.get("kwargs", {})
+        mask = kwargs.get("region_mask", item.get("region_mask"))
+        if mask is None:
+            if kwargs.get("regions", item.get("regions")) == "all":
+                raise ValueError(f"Task '{task_name}': statistics entry {name!r} requires a region_mask for regions: all.")
+            continue
+        if not isinstance(mask, str) or not mask.strip():
+            raise ValueError(f"Task '{task_name}': statistics entry {name!r} has an invalid region_mask.")
+        source = item.get("input")
+        if not isinstance(source, str) or not source:
+            raise ValueError(f"Task '{task_name}': statistics entry {name!r} requires an input.")
+        apply_mask(source, mask, set())
+        savename = kwargs.get("savename")
+        if not isinstance(savename, str) or not savename:
+            raise ValueError(f"Task '{task_name}': regional statistics entry {name!r} requires a savename.")
+        if "{region}" not in savename:
+            path = Path(savename)
+            kwargs["savename"] = str(path.with_name(f"{path.stem}_{{region}}{path.suffix}"))
 
 
 REQUIRED_NCO_VARS = (
@@ -1956,6 +2015,7 @@ class ConfigGenerator:
                     task_config, variable_lookups,
                     self.script_dir / "config_mdt_var.yaml", task_name,
                 )
+                configure_mdt_statistics_regions(task_config, task_name)
                 for section in ("statistics", "plots"):
                     savenames: dict[str, str] = {}
                     for group_key, item in task_config.get(section, {}).items():
