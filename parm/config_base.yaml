@@ -23,7 +23,8 @@ task_list:
 tasks:
   mdt_prep:
     groups:
-      data: [gefs_aod, gcafs_aod, aeronet_obs]
+      data: [gcafs_met, gcafs_aer, gefs_ctrl, gefs_aer, ghcnh_obs, openaq_pm25, era5_obs]
+      prep: [store_dir, summary_file, memory_limit, workers, threads_per_worker]
     hpc:
       memory_per_node: null
       nprocs: 1
@@ -31,23 +32,46 @@ tasks:
     external_data: true
   mdt_analysis:
     groups:
-      data: [gefs_aod, gcafs_aod, aeronet_obs]
-      pairing: [pair_gefs_aeronet, pair_gcafs_aeronet]
-      combine: [model_comparison]
+      data: [gcafs_met, gcafs_aer, gefs_ctrl, gefs_aer, ghcnh_obs, openaq_pm25, era5_obs]
+      prep: [store_dir, summary_file, memory_limit, workers, threads_per_worker]
+      pairing: [pair_met_multi, pair_aer_multi, pair_era5_grid]
       statistics:
-        model_comparison: [aod_550]
+        pair_met_multi: [temperature_2m, dewpoint, wind_10m, pressure, humidity]
+        pair_aer_multi: [pm25]
+        pair_era5_grid: [temperature_2m, u_wind_10m]
       plots:
-        model_comparison:
-          scatter: [aod_550]
-          spatial: [aod_550]
-          taylor: [aod_550]
-          timeseries_bias: [aod_550]
-      save: [save_aeronet_obs, save_paired_gefs, save_paired_gcafs, save_model_comparison]
+        pair_met_multi:
+          bias_maps: [temperature_2m]
+          perf_warm: [temperature_2m]
+          radar: [temperature_2m]
+          ridge_error: [temperature_2m, wind_10m]
+          taylor: [temperature_2m]
+          timeseries_bias: [temperature_2m, wind_10m]
+        pair_aer_multi:
+          scatter: [pm25]
     variable_lookups: # variables can be found in config_mdt_var.yaml
       statistics:
-        model_comparison: {observation: "{{ app.truth_obs_model | lower }}", model: "{{ app.forecast_type }}"}
+        pair_met_multi: {observation: ghcnh, model: "{{ app.forecast_type }}"}
+        pair_aer_multi: {observation: openaq, model: "{{ app.forecast_type }}"}
+        pair_era5_grid: {observation: era5, model: "{{ app.forecast_type }}"}
       plots:
-        model_comparison: {observation: "{{ app.truth_obs_model | lower }}", model: "{{ app.forecast_type }}"}
+        pair_met_multi:
+          observation: ghcnh
+          model: "{{ app.forecast_type }}"
+          kwargs:
+            bias_maps: {title: "GCAFS/GEFS vs GHCNH Bias"}
+            ridge_error: {title: "GCAFS/GEFS vs GHCNH error by region"}
+            taylor: {label1: GHCNH}
+            timeseries_bias: {title: "GCAFS/GEFS vs GHCNH Bias {{ variable | upper }}"}
+          variable_kwargs:
+            ridge_error:
+              temperature_2m: {x_range: [-12.0, 12.0], cmap: coolwarm}
+              wind_10m: {x_range: [-8.0, 8.0], cmap: viridis}
+        pair_aer_multi:
+          observation: openaq
+          model: "{{ app.forecast_type }}"
+          kwargs:
+            scatter: {title: "GCAFS/GEFS vs OPENAQ {{ variable | upper }}"}
     hpc:
       memory_per_node: null
       nprocs: 4
@@ -55,7 +79,7 @@ tasks:
     external_data: false
 common:
   cycles:
-    start: '2023-08-01T00:00:00'
+    start: '2026-05-01T12:00:00'
     step: 1
-    stop: '2023-08-01T00:00:00'
+    stop: '2026-05-03T12:00:00'
 

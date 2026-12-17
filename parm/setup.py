@@ -113,7 +113,7 @@ def mdt_cycle_dates(cycles: dict) -> list[str]:
 
 
 def populate_mdt_date_fields(task_config: dict, cycles: dict) -> None:
-    """Populate date lists and ranges in selected MDT data entries."""
+    """Populate unset date lists and ranges in selected MDT data entries."""
     data = task_config.get("data")
     if not isinstance(data, dict):
         return
@@ -123,14 +123,16 @@ def populate_mdt_date_fields(task_config: dict, cycles: dict) -> None:
         for item in data.values()
         if isinstance(item, dict)
         for field in ("options", "kwargs")
-        if isinstance(item.get(field), dict) and "dates" in item[field]
+        if isinstance(item.get(field), dict)
+        and "dates" in item[field]
+        and (item[field]["dates"] is None or item[field]["dates"] == [])
     ]
     date_ranges = [
         item["kwargs"]
         for item in data.values()
         if isinstance(item, dict)
         and isinstance(item.get("kwargs"), dict)
-        and ("start_date" in item["kwargs"] or "end_date" in item["kwargs"])
+        and any(key in item["kwargs"] and item["kwargs"][key] is None for key in ("start_date", "end_date"))
     ]
     if not date_lists and not date_ranges:
         return
@@ -139,9 +141,9 @@ def populate_mdt_date_fields(task_config: dict, cycles: dict) -> None:
     for fields in date_lists:
         fields["dates"] = dates.copy()
     for fields in date_ranges:
-        if "start_date" in fields:
+        if "start_date" in fields and fields["start_date"] is None:
             fields["start_date"] = dates[0]
-        if "end_date" in fields:
+        if "end_date" in fields and fields["end_date"] is None:
             stop_date = cycles.get("stop")
             fields["end_date"] = datetime.fromisoformat(str(stop_date)).date().isoformat()
 
@@ -501,7 +503,7 @@ def expand_mdt_plot_selections(
         if (
             not isinstance(roles, dict)
             or not {"observation", "model"} <= roles.keys()
-            or set(roles) - {"observation", "model", "kwargs"}
+            or set(roles) - {"observation", "model", "kwargs", "variable_kwargs"}
             or not all(isinstance(roles[key], str) and roles[key].strip() for key in ("observation", "model"))
         ):
             raise ValueError(
@@ -516,12 +518,28 @@ def expand_mdt_plot_selections(
                 raise ValueError(f"Task '{task_name}': plot {plot!r} is not selected for input {input_name!r}.")
             if not isinstance(kwargs, dict):
                 raise ValueError(f"Task '{task_name}': plot {plot!r} kwargs must be a mapping.")
+        variable_overrides = roles.get("variable_kwargs", {})
+        if not isinstance(variable_overrides, dict):
+            raise ValueError(f"Task '{task_name}': plots input {input_name!r} variable_kwargs must be a mapping.")
+        for plot, variables in variable_overrides.items():
+            if plot not in plots:
+                raise ValueError(f"Task '{task_name}': plot {plot!r} is not selected for input {input_name!r}.")
+            if not isinstance(variables, dict):
+                raise ValueError(f"Task '{task_name}': plot {plot!r} variable_kwargs must be a mapping.")
+            for variable, kwargs in variables.items():
+                if variable not in plots[plot]:
+                    raise ValueError(f"Task '{task_name}': variable {variable!r} is not selected for plot {plot!r}.")
+                if not isinstance(kwargs, dict):
+                    raise ValueError(f"Task '{task_name}': plot {plot!r} variable {variable!r} kwargs must be a mapping.")
         expanded[input_name] = {}
         for plot, variables in plots.items():
             entries = [
                 {
                     "variable": variable, "observation": roles["observation"], "model": roles["model"],
-                    "kwargs": overrides.get(plot, {}),
+                    "kwargs": deep_merge(
+                        deepcopy(overrides.get(plot, {})),
+                        variable_overrides.get(plot, {}).get(variable, {}),
+                    ),
                 }
                 for variable in variables
             ]
@@ -593,6 +611,7 @@ def resolve_mdt_variables(
                 raise ValueError(f"{context}: variable_lookup requires a kwargs mapping.")
             pairs = (("obs_var", "mod_var"),) if section == "statistics" else (
                 ("var1", "var2"), ("col1", "col2"),
+                ("obs_var", "mod_var"),
                 ("obs_col", "mod_col"), ("obs_col", "mod_cols"),
                 ("x", "y"),
             )
@@ -607,7 +626,9 @@ def resolve_mdt_variables(
                 if second == "mod_cols":
                     kwargs[first] = values[0]
                     kwargs[second] = [values[1]]
-                elif (first, second) in (("var1", "var2"), ("col1", "col2")):
+                elif section == "plots" and (first, second) in (
+                    ("var1", "var2"), ("col1", "col2"), ("obs_var", "mod_var"),
+                ):
                     if kwargs[first] is None:
                         kwargs[first] = values[0]
                     if kwargs[second] is None:

@@ -1,6 +1,7 @@
-# NOTE: setup.py populates dates lists and start_date/end_date fields from
-# common/cycles in config_base.yaml. File paths using {{ yyyymmdd }} are
-# expanded into cycle-date globs. The cycle step is in days; 0 means 1.
+# NOTE: setup.py fills null start_date/end_date fields and null or empty dates
+# lists from common/cycles in config_base.yaml; explicit values are preserved.
+# File paths using {{ yyyymmdd }} expand into cycle-date globs. The cycle step
+# is in days; 0 means 1.
 
 data:
   gcafs_aod:
@@ -41,7 +42,7 @@ data:
       files:
         - '{{ COMINgcafs }}/gcafs.{{ yyyymmdd }}/{{ hh }}/products/atmos/grib2/1p00/gcafs.t{{ hh }}z.flux.1p00.f0[012]*.grib2'
       filters:
-        shortName: ["TMP", "DPT", "UGRD", "VGRD", "PRES"]
+        shortName: ["TMP", "DPT", "UGRD", "VGRD", "PRES", "RH"]
         typeOfFirstFixedSurface: [103, 105, 1]
       sel:
         lead_time: [0, 3, 6, 9, 12, 15, 18, 21]
@@ -252,12 +253,13 @@ data:
     type: "ghcnh"
     family: ghcnh
     options:
-      dates: []  # Filled by setup.py.
-      # box order: [latmin, lonmin, latmax, lonmax] — Northeast US.
-      box: [39.0, -78.0, 43.0, -70.0]
-      variables: ["temperature", "dew_point_temperature", "wind_speed", "wind_direction"]
+      start_date: null  # Filled by setup.py.
+      end_date: null  # Filled by setup.py.
+      # Globally stratified AR6 subset (<=20 stations/region), one ID per line.
+      stations_file: "{{ HOMEufsvrf }}/parm/data/ghcnh_ar6_global_stations.txt"
+      # box: [39.0, -78.0, 43.0, -70.0]
+      variables: ["temperature", "dew_point_temperature", "station_level_pressure", "wind_speed", "wind_direction", "relative_humidity"]
       layout: parquet     # compact per-station-year files (~MB vs tens of MB psv)
-    # REMOTE: prep materializes real local zarr; compute never touches S3.
 
   ghrsst_obs:
     type: "ghrsst"
@@ -332,6 +334,9 @@ data:
 prep:
   store_dir: ./zarr_stores
   summary_file: "prep_summary_{{ app.truth_obs_model | lower }}.json"
+  memory_limit: "24GB"
+  workers: 1
+  threads_per_worker: 4
 
 pairing:
   pair_aer_multi:
@@ -340,6 +345,14 @@ pairing:
     method: "bilinear"
     kwargs:
       time_tolerance: "90min"
+
+  pair_era5_grid:
+    source: "gcafs_met"
+    target: "era5_obs"
+    method: "bilinear"
+    mask: giorgi
+    kwargs:
+      time_tolerance: "3h"
 
   pair_gcafs_aeronet:
     source: "gcafs_aod"
@@ -464,21 +477,58 @@ statistics:
 
 # Shared plots; variable names and optional kwargs come from variable_lookups.
 plots:
-  spatial:
+  bias_maps:
     input: null
-    type: spatial_bias_scatter
+    region_mask: null
+    regions: ["WNA", "ENA"]
+    type: "spatial_bias_scatter"
     kwargs:
       savename: '{{ pair_name }}_{{ group_key }}{{ variable_suffix }}.png'
-      title: '{{ app.forecast_type | upper }} vs {{ app.truth_obs_model | upper }} Bias {{ variable | upper }}'
-      resolution: 10m
-      states:
-        edgecolor: gray
-        linewidth: 0.5
-        linestyle: ':'
+      title: '{{ app.forecast_type | upper }} vs {{ app.truth_obs_model | upper }} Bias'
       col1: null
       col2: null
       cbar_kwargs:
-        label: 'Bias (Model - Obs)'
+        label: "Bias (Model - Obs, K)"
+      lon_coord: "longitude"
+      lat_coord: "latitude"
+  conditional_quantile:
+    input: null
+    type: conditional_quantile
+    kwargs:
+      savename: '{{ pair_name }}_{{ group_key }}{{ variable_suffix }}.png'
+      obs_col: null
+      mod_col: null
+  perf_warm:
+    input: null
+    regions: ["WNA", "MED"]
+    kwargs:
+      obs_var: null
+      mod_var: null
+      thresholds: [283.15, 293.15, 303.15]
+      label: "level"
+      title: 'Warm-event performance'
+      savename: '{{ pair_name }}_{{ group_key }}{{ variable_suffix }}_{region}.png'
+  radar:
+    input: null
+    regions: ["WNA", "ENA", "MED"]
+    kwargs:
+      obs_var: null
+      mod_var: null
+      metrics: null
+      savename: '{{ pair_name }}_{{ group_key }}{{ variable_suffix }}.png'
+  ridge_error:
+    input: null
+    type: "ridgeline"
+    kwargs:
+      obs_var: null
+      mod_var: null
+      group_dim: "region"
+      value: "error"
+      x_range: [-12.0, 12.0]
+      overlap: 0.6
+      cmap: "coolwarm"
+      title: '{{ app.forecast_type | upper }} vs {{ app.truth_obs_model | upper }} error by region'
+      savename: '{{ pair_name }}_{{ group_key }}{{ variable_suffix }}.png'
   scatter:
     input: null
     type: scatter
@@ -488,15 +538,43 @@ plots:
       var2: null
       title: '{{ app.forecast_type | upper }} vs {{ app.truth_obs_model | upper }} {{ variable | upper }}'
       alpha: 0.7
-  taylor:
+  spatial:
     input: null
-    type: taylor
+    type: spatial_bias_scatter
     kwargs:
       savename: '{{ pair_name }}_{{ group_key }}{{ variable_suffix }}.png'
-      title: '{{ app.forecast_type | upper }} vs {{ app.truth_obs_model | upper }} {{ variable | upper }}'
+      title: '{{ app.forecast_type | upper }} vs {{ app.truth_obs_model | upper }} Bias {{ variable | upper }}'
+      resolution: "10m"
+      states:
+        edgecolor: gray
+        linewidth: 0.5
+        linestyle: ':'
       col1: null
       col2: null
-      label1: '{{ app.truth_obs_model | upper }} {{ variable | upper }}'
+      cbar_kwargs:
+        label: 'Bias (Model - Obs)'
+  taylor:
+    input: null
+    regions: ["WNA", "MED"]
+    kwargs:
+      var1: null
+      var2: null
+      label1: '{{ app.truth_obs_model | upper }}'
+      show_error_table: true
+      savename: '{{ pair_name }}_{{ group_key }}{{ variable_suffix }}_{region}.png'
+  timeseries:
+    input: null
+    type: timeseries
+    kwargs:
+      savename: '{{ pair_name }}_{{ group_key }}{{ variable_suffix }}.png'
+      spatial_mean: true
+      columns:
+        obs_col:
+          label: '{{ app.truth_obs_model | upper }}'
+          color: black
+        mod_col:
+          label: '{{ app.forecast_type | upper }}'
+          color: green
   timeseries_bias:
     input: null
     type: timeseriesstat
@@ -517,33 +595,6 @@ plots:
       freq: 3h
       stat: rmse
       markersize: 1
-  conditional_quantile:
-    input: null
-    type: conditional_quantile
-    kwargs:
-      savename: '{{ pair_name }}_{{ group_key }}{{ variable_suffix }}.png'
-      obs_col: null
-      mod_col: null
-  radar:
-    input: null
-    type: radar
-    kwargs:
-      savename: '{{ pair_name }}_{{ group_key }}{{ variable_suffix }}.png'
-      obs_col: null
-      mod_cols: null
-  timeseries:
-    input: null
-    type: timeseries
-    kwargs:
-      savename: '{{ pair_name }}_{{ group_key }}{{ variable_suffix }}.png'
-      spatial_mean: true
-      columns:
-        obs_col:
-          label: '{{ app.truth_obs_model | upper }}'
-          color: black
-        mod_col:
-          label: '{{ app.forecast_type | upper }}'
-          color: green
   vertical_profile:
     input: null
     type: profile
