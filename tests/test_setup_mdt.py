@@ -104,8 +104,57 @@ class MDTSetupTests(unittest.TestCase):
         self.assertIn('export COMINgcafs="${COMINgcafs:-/forecast/gcafs}"', contents)
 
         del base["nco_vars"]["COMINgcafs"]
-        with self.assertRaisesRegex(ValueError, "Missing nco_vars.COMINgcafs"):
+        contents = generator.generate_job_cards()[0].read_text()
+        self.assertNotIn("export COMINgcafs=", contents)
+
+        base["nco_vars"]["COMINgcafs"] = " "
+        with self.assertRaisesRegex(ValueError, "nco_vars.COMINgcafs must be"):
             generator.generate_job_cards()
+
+    def test_job_cards_default_missing_comins_to_null(self):
+        base = deepcopy(self.base)
+        base["nco_vars"]["OPS_PATH"] = str(self.directory / "ops")
+        base["tasks"]["vx_grid2grid"] = {"hpc": {"nprocs": 1}}
+        base["tasks"]["prewxvx"] = {"hpc": {"nprocs": 1}}
+        generator = setup.ConfigGenerator(self.directory / "base.yaml")
+        generator.config = base
+        generator.exp_cases_dir = self.directory / "cases"
+        generator.platform_config = yaml.safe_load((ROOT / "parm" / "config_platform.yaml").read_text())
+
+        for forecast, task in (
+            ("hrrrcast", "vx_grid2grid"),
+            ("eagle", "prewxvx"),
+            ("gfs", "vx_grid2grid"),
+            ("global_workflow", "vx_grid2grid"),
+        ):
+            name = f"COMIN{forecast}"
+            with self.subTest(forecast=forecast):
+                base["app"]["forecast_type"] = forecast
+                base["task_list"] = [task]
+                base["nco_vars"].pop(name, None)
+                contents = generator.generate_job_cards()[0].read_text()
+                self.assertNotIn(f"export {name}=", contents)
+
+                base["nco_vars"][name] = f"/forecast/{forecast}"
+                contents = generator.generate_job_cards()[0].read_text()
+                self.assertIn(
+                    f'export {name}="${{{name}:-/forecast/{forecast}}}"', contents
+                )
+
+        base["nco_vars"].pop("COMINgcafs")
+        env = setup.make_env(ROOT / "parm" / "templates", keep_trailing_newline=True)
+        template = env.get_template("template.jobcard_task")
+        with (
+            patch.object(setup, "make_env", return_value=env),
+            patch.object(env, "get_template", return_value=template),
+            patch.object(template, "render", wraps=template.render) as render,
+        ):
+            generator.generate_job_cards()
+        context = render.call_args.kwargs
+        for forecast in ("hrrrcast", "eagle", "gcafs", "gefs", "gfs", "global_workflow"):
+            name = f"COMIN{forecast}"
+            self.assertIn(name, context)
+            self.assertEqual(context[name], base["nco_vars"].get(name))
 
     def test_gefs_remote_config_generates_mdt_job_cards(self):
         base = deepcopy(self.base)

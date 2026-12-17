@@ -7,6 +7,7 @@ app:
   truth_obs_model: aeronet
   workflow_manager: None
 nco_vars:
+  # Omitted or null COMIN entries are not exported in job cards.
   COMINgefs: null # GEFS input is remote.
   COMINgcafs: '{{ HOMEufsvrf }}/fix/data_{{ app.platform }}/ctest/gcafs/forecast'
   envir: test

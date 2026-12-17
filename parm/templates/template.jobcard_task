@@ -113,10 +113,10 @@ export DCOMROOT="${DCOMROOT:-${OPSROOT}/dcom}"
 # Intermediate calls for some NCO variables in J-job
 export NET="${NET:-{{ NET }}}"
 export RUN="${RUN:-{{ RUN }}}"
-{%- set comin_tasks = ["vx_grid2grid", "vx_grid2obs", "vx_grid2prcp", "mdt_temp", "mdt_wind", "mdt_aod"] %}
-{%- if forecast_type == "hrrrcast" and task_name in comin_tasks %}
+{%- set comin_tasks = ["vx_grid2grid", "vx_grid2obs", "vx_grid2prcp", "mdt_prep", "mdt_analysis"] %}
+{%- if forecast_type == "hrrrcast" and task_name in comin_tasks and COMINhrrrcast is not none %}
 export COMINhrrrcast="${COMINhrrrcast:-{{ COMINhrrrcast }}}"
-{%- elif forecast_type == "eagle" and task_name == "prewxvx" %}
+{%- elif forecast_type == "eagle" and task_name == "prewxvx" and COMINeagle is not none %}
 export COMINeagle="${COMINeagle:-{{ COMINeagle }}}"
 {%- elif forecast_type == "gefs" %}
   {%- if COMINgefs is not none %}
@@ -125,9 +125,9 @@ export COMINgefs="${COMINgefs:-{{ COMINgefs }}}"
   {%- if task_name.startswith("mdt_") and COMINgcafs is not none %}
 export COMINgcafs="${COMINgcafs:-{{ COMINgcafs }}}"
   {%- endif %}
-{%- elif forecast_type == "gfs" and task_name in comin_tasks %}
+{%- elif forecast_type == "gfs" and task_name in comin_tasks and COMINgfs is not none %}
 export COMINgfs="${COMINgfs:-{{ COMINgfs }}}"
-{%- elif forecast_type == "global_workflow" and task_name in comin_tasks %}
+{%- elif forecast_type == "global_workflow" and task_name in comin_tasks and COMINglobal_workflow is not none %}
 export COMINglobal_workflow="${COMINglobal_workflow:-{{ COMINglobal_workflow }}}"
 {%- endif %}
 # Path to experimental case directory
