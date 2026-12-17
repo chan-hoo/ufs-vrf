@@ -1,7 +1,7 @@
 app:
   account: epic
   exp_case_name: test_mdt_gcafs_multi
-  forecast_type: gcafs
+  forecast_type: gcafs_gefs
   platform: gaea-c6
   run_type: ctest
   truth_obs_model: aeronet

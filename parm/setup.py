@@ -1440,9 +1440,12 @@ class ConfigGenerator:
                 )
             })
 
-            if app_config.get("forecast_type") == "gefs":
-                comin_names = ["COMINgefs"]
-                if task_name.startswith("mdt_"):
+            forecast_type = app_config.get("forecast_type")
+            if forecast_type in ("gcafs", "gcafs_gefs", "gefs"):
+                comin_names = ["COMINgcafs"] if forecast_type != "gefs" else []
+                if forecast_type in ("gcafs_gefs", "gefs"):
+                    comin_names.append("COMINgefs")
+                if forecast_type == "gefs" and task_name.startswith("mdt_"):
                     comin_names.append("COMINgcafs")
                 for name in comin_names:
                     value = context[name]

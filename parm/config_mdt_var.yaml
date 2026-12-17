@@ -23,6 +23,7 @@ dewpoint:
   region_mask: ipcc_ar6
   metrics: [rmse, mb, mae, r2, ioa_m]
   gcafs: DPT
+  gcafs_gefs: dew_point_temperature
   gefs: DPT
   era5: dewpoint_temperature_2m
   ghcnh: dew_point_temperature
@@ -33,6 +34,7 @@ humidity:
   region_mask: ipcc_ar6
   metrics: [rmse, mb, mae, r2, ioa_m]
   gcafs: RH
+  gcafs_gefs: relative_humidity
   gefs: RH
   era5: relative_humidity_2m
   ghcnh: relative_humidity
@@ -49,6 +51,7 @@ pm25:
   region_mask: ipcc_ar6
   metrics: [rmse, mb, mae, r2, ioa_m, fac2]
   gcafs: tot_pm25_param193
+  gcafs_gefs: tot_pm25_param193
   gefs: tot_pm25_param193
   openaq: pm25_ugm3
 
@@ -56,6 +59,7 @@ pressure:
   region_mask: ipcc_ar6
   metrics: [rmse, mb, mae, r2]
   gcafs: PRES
+  gcafs_gefs: pressure
   gefs: PRES
   ghcnh: station_level_pressure
   era5: surface_pressure
@@ -84,6 +88,7 @@ temperature_2m:
   region_mask: ipcc_ar6
   metrics: [rmse, mb, mae, mse, mape, ioa_m, fac2, r2, d1, e1, ac]
   gcafs: TMP
+  gcafs_gefs: temperature
   gefs: TMP
   gfs: TMP_2maboveground
   ghcnh: temperature
@@ -95,6 +100,7 @@ u_wind_10m:
   region_mask: ipcc_ar6
   metrics: [rmse, mb, mae, r2]
   gcafs: UGRD
+  gcafs_gefs: u_wind
   gefs: UGRD
   era5: u_wind_10m
   ghcnh: u_wind
@@ -105,6 +111,7 @@ v_wind_10m:
   region_mask: ipcc_ar6
   metrics: [rmse, mb, mae, r2]
   gcafs: VGRD
+  gcafs_gefs: v_wind
   gefs: VGRD
   era5: v_wind_10m
   ghcnh: v_wind
@@ -115,6 +122,7 @@ wind_10m:
   region_mask: ipcc_ar6
   metrics: [rmse, mb, mae, mse, mape, ioa_m, fac2, r2, d1, e1, ac]
   gcafs: WSPD_10maboveground
+  gcafs_gefs: WSPD_10maboveground
   gefs: WSPD_10maboveground
   gfs: WSPD_10maboveground
   ghcnh: wind_speed

@@ -118,6 +118,17 @@ export RUN="${RUN:-{{ RUN }}}"
 export COMINhrrrcast="${COMINhrrrcast:-{{ COMINhrrrcast }}}"
 {%- elif forecast_type == "eagle" and task_name == "prewxvx" and COMINeagle is not none %}
 export COMINeagle="${COMINeagle:-{{ COMINeagle }}}"
+{%- elif forecast_type == "gcafs" %}
+  {%- if COMINgcafs is not none %}
+export COMINgcafs="${COMINgcafs:-{{ COMINgcafs }}}"
+  {%- endif %}
+{%- elif forecast_type == "gcafs_gefs" %}
+  {%- if COMINgcafs is not none %}
+export COMINgcafs="${COMINgcafs:-{{ COMINgcafs }}}"
+  {%- endif %}
+  {%- if COMINgefs is not none %}
+export COMINgefs="${COMINgefs:-{{ COMINgefs }}}"
+  {%- endif %}
 {%- elif forecast_type == "gefs" %}
   {%- if COMINgefs is not none %}
 export COMINgefs="${COMINgefs:-{{ COMINgefs }}}"

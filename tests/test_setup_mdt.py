@@ -131,6 +131,47 @@ class MDTSetupTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "nco_vars.COMINgcafs must be"):
             generator.generate_job_cards()
 
+    def test_gcafs_forecast_job_cards_export_configured_comins(self):
+        base = deepcopy(self.base)
+        base["nco_vars"].update(
+            OPS_PATH=str(self.directory / "ops"),
+            COMINgcafs="/forecast/gcafs",
+            COMINgefs="/forecast/gefs",
+        )
+        base["task_list"] = ["mdt_prep", "mdt_analysis"]
+        generator = setup.ConfigGenerator(self.directory / "base.yaml")
+        generator.config = base
+        generator.exp_cases_dir = self.directory / "cases"
+        generator.platform_config = yaml.safe_load((ROOT / "parm" / "config_platform.yaml").read_text())
+
+        for forecast, expected in (
+            ("gcafs", {"COMINgcafs"}),
+            ("gcafs_gefs", {"COMINgcafs", "COMINgefs"}),
+        ):
+            with self.subTest(forecast=forecast):
+                base["app"]["forecast_type"] = forecast
+                for path in generator.generate_job_cards():
+                    contents = path.read_text()
+                    for name in ("COMINgcafs", "COMINgefs"):
+                        export = f'export {name}="${{{name}:-{base["nco_vars"][name]}}}"'
+                        self.assertEqual(export in contents, name in expected)
+                    subprocess.run(["bash", "-n", str(path)], check=True)
+
+        base["nco_vars"]["COMINgefs"] = None
+        contents = generator.generate_job_cards()[0].read_text()
+        self.assertIn('export COMINgcafs="${COMINgcafs:-/forecast/gcafs}"', contents)
+        self.assertNotIn("export COMINgefs=", contents)
+        base["nco_vars"]["COMINgcafs"] = None
+        contents = generator.generate_job_cards()[0].read_text()
+        self.assertNotIn("export COMINgcafs=", contents)
+
+        for name in ("COMINgcafs", "COMINgefs"):
+            with self.subTest(invalid=name):
+                base["nco_vars"][name] = " "
+                with self.assertRaisesRegex(ValueError, f"nco_vars.{name} must be"):
+                    generator.generate_job_cards()
+                base["nco_vars"][name] = None
+
     def test_job_cards_default_missing_comins_to_null(self):
         base = deepcopy(self.base)
         base["nco_vars"]["OPS_PATH"] = str(self.directory / "ops")
