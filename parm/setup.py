@@ -128,11 +128,12 @@ def populate_mdt_date_fields(task_config: dict, cycles: dict) -> None:
         and (item[field]["dates"] is None or item[field]["dates"] == [])
     ]
     date_ranges = [
-        item["kwargs"]
+        item[field]
         for item in data.values()
         if isinstance(item, dict)
-        and isinstance(item.get("kwargs"), dict)
-        and any(key in item["kwargs"] and item["kwargs"][key] is None for key in ("start_date", "end_date"))
+        for field in ("options", "kwargs")
+        if isinstance(item.get(field), dict)
+        and any(key in item[field] and item[field][key] is None for key in ("start_date", "end_date"))
     ]
     if not date_lists and not date_ranges:
         return

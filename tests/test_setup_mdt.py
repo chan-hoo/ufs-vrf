@@ -387,7 +387,7 @@ class MDTSetupTests(unittest.TestCase):
         base = deepcopy(self.base)
         base["task_list"] = ["mdt_prep"]
         base["tasks"]["mdt_prep"]["groups"] = {
-            "data": ["gefs_aod", "aeronet_obs", "gefs_aer", "surfrad_obs", "gfs_t2m"],
+            "data": ["gefs_aod", "aeronet_obs", "gefs_aer", "surfrad_obs", "gfs_t2m", "ghcnh_obs"],
         }
         base["common"]["cycles"] = {"start": "2026-05-01", "stop": "2026-05-03", "step": 1}
         mdt = deepcopy(self.mdt)
@@ -396,6 +396,7 @@ class MDTSetupTests(unittest.TestCase):
         mdt["data"]["gefs_aer"]["kwargs"]["dates"] = ["2024-03-01", "2024-03-04"]
         mdt["data"]["surfrad_obs"]["options"]["dates"] = ["2024-04-03"]
         mdt["data"]["gfs_t2m"]["kwargs"]["dates"] = None
+        mdt["data"]["ghcnh_obs"]["options"]["start_date"] = "2026-04-02"
         (self.directory / "config_mdt.yaml").write_text(yaml.safe_dump(mdt))
 
         self.generate(base, script_dir=self.directory)
@@ -411,15 +412,33 @@ class MDTSetupTests(unittest.TestCase):
         self.assertEqual(data["gefs_aer"]["kwargs"]["dates"], ["2024-03-01", "2024-03-04"])
         self.assertEqual(data["surfrad_obs"]["options"]["dates"], ["2024-04-03"])
         self.assertEqual(data["gfs_t2m"]["kwargs"]["dates"], ["2026-05-01", "2026-05-02", "2026-05-03"])
+        self.assertEqual(
+            (data["ghcnh_obs"]["options"]["start_date"], data["ghcnh_obs"]["options"]["end_date"]),
+            ("2026-04-02", "2026-05-03"),
+        )
 
     def test_explicit_mdt_dates_do_not_require_cycles(self):
         config = {"data": {
             "one": {"kwargs": {"dates": ["2024-03-01"], "start_date": "2024-03-01", "end_date": "2024-03-02"}},
-            "two": {"options": {"dates": ["2024-04-01"]}},
+            "two": {"options": {"dates": ["2024-04-01"], "start_date": "2024-04-01", "end_date": "2024-04-02"}},
         }}
         original = deepcopy(config)
         setup.populate_mdt_date_fields(config, {})
         self.assertEqual(config, original)
+
+    def test_mdt_options_preserve_explicit_end_date(self):
+        config = {"data": {
+            "one": {"options": {"start_date": None, "end_date": "2026-06-05"}},
+            "two": {"options": {"start_date": None}},
+        }}
+        setup.populate_mdt_date_fields(
+            config, {"start": "2026-05-01", "stop": "2026-05-03", "step": 1},
+        )
+        self.assertEqual(
+            config["data"]["one"]["options"],
+            {"start_date": "2026-05-01", "end_date": "2026-06-05"},
+        )
+        self.assertEqual(config["data"]["two"]["options"], {"start_date": "2026-05-01"})
 
     def test_prep_summary_resolves_pair_second(self):
         mdt = deepcopy(self.mdt)
@@ -2020,7 +2039,11 @@ class MDTSetupTests(unittest.TestCase):
             output["data"]["gcafs_met"]["kwargs"]["filters"],
             self.mdt["data"]["gcafs_met"]["kwargs"]["filters"],
         )
-        self.assertEqual(output["data"]["ghcnh_obs"]["options"]["dates"], ["2026-11-04"])
+        self.assertEqual(
+            (output["data"]["ghcnh_obs"]["options"]["start_date"],
+             output["data"]["ghcnh_obs"]["options"]["end_date"]),
+            ("2026-11-04", "2026-11-04"),
+        )
 
     def test_new_mdt_task_and_invalid_references(self):
         base = deepcopy(self.gcafs_base)
