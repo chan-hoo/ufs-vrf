@@ -604,13 +604,17 @@ class MDTSetupTests(unittest.TestCase):
                     ))
                     extension = "md" if section == "statistics" else "png"
                     for name, entry in output[section].items():
+                        if section == "statistics":
+                            self.assertEqual(
+                                entry["kwargs"]["savename"],
+                                f"{input_name.removeprefix('pair_')}_"
+                                f"{name.removeprefix(input_name + '_')}_{{region}}.md",
+                            )
+                            continue
                         suffix = ""
                         lookup = base["tasks"]["mdt_analysis"]["variable_lookups"][section].get(name)
                         if isinstance(lookup, dict):
                             suffix = f"_{lookup['variable']}"
-                        elif section == "statistics" and name == "stats":
-                            variable = base["tasks"]["mdt_analysis"]["groups"]["statistics"][input_name][0]
-                            suffix = f"_{variable}"
                         elif section == "plots":
                             selected = base["tasks"]["mdt_analysis"]["groups"]["plots"][input_name]
                             if isinstance(selected, dict) and name in selected and len(selected[name]) == 1:
@@ -648,7 +652,14 @@ class MDTSetupTests(unittest.TestCase):
                 base = yaml.safe_load(path.read_text())
                 base["task_list"] = ["mdt_analysis"]
                 self.generate(base)
-                plots = yaml.safe_load((self.directory / "config_mdt_analysis.yaml").read_text())["plots"]
+                output = yaml.safe_load((self.directory / "config_mdt_analysis.yaml").read_text())
+                pair = f"pair_gcafs_{observation}"
+                self.assertEqual(
+                    set(output["statistics"]),
+                    {f"{pair}_stats_{variable}" for variable in
+                     base["tasks"]["mdt_analysis"]["groups"]["statistics"][pair]},
+                )
+                plots = output["plots"]
                 self.assertEqual(set(plots), set(expected))
                 self.assertTrue(all(plot["input"] == f"pair_gcafs_{observation}" for plot in plots.values()))
                 for name, (variable, obs_field, model_field) in expected.items():
@@ -693,7 +704,11 @@ class MDTSetupTests(unittest.TestCase):
         output = yaml.safe_load((self.directory / "config_mdt_analysis.yaml").read_text())
         stats = output["statistics"]
         variables = yaml.safe_load((ROOT / "parm" / "config_mdt_var.yaml").read_text())
-        self.assertEqual(set(stats), {"stats_temperature_2m", "stats_dewpoint", "stats_wind_10m"})
+        self.assertEqual(set(stats), {
+            "pair_gcafs_ghcnh_stats_temperature_2m",
+            "pair_gcafs_ghcnh_stats_dewpoint",
+            "pair_gcafs_ghcnh_stats_wind_10m",
+        })
         self.assertEqual(
             output["pairing"]["pair_gcafs_ghcnh"]["mask"],
             variables["temperature_2m"]["region_mask"],
@@ -702,14 +717,15 @@ class MDTSetupTests(unittest.TestCase):
             ("temperature_2m", ["rmse", "mb", "mae", "mse", "mape", "ioa_m", "fac2", "r2", "d1", "e1", "ac"]),
             ("dewpoint", ["rmse", "mb", "mae", "r2", "ioa_m"]),
         ):
-            entry = stats[f"stats_{variable}"]
+            entry = stats[f"pair_gcafs_ghcnh_stats_{variable}"]
             self.assertEqual(entry["metrics"], expected_metrics)
             self.assertEqual(entry["input"], "pair_gcafs_ghcnh")
             self.assertEqual(entry["region_mask"], variables[variable]["region_mask"])
             self.assertEqual(entry["regions"], "all")
             self.assertEqual(entry["kwargs"]["savename"], f"gcafs_ghcnh_stats_{variable}_{{region}}.md")
         self.assertEqual(
-            (stats["stats_dewpoint"]["kwargs"]["obs_var"], stats["stats_dewpoint"]["kwargs"]["mod_var"]),
+            (stats["pair_gcafs_ghcnh_stats_dewpoint"]["kwargs"]["obs_var"],
+             stats["pair_gcafs_ghcnh_stats_dewpoint"]["kwargs"]["mod_var"]),
             ("dew_point_temperature", "DPT"),
         )
 
@@ -720,10 +736,11 @@ class MDTSetupTests(unittest.TestCase):
         output = yaml.safe_load((self.directory / "config_mdt_analysis.yaml").read_text())
         variables = yaml.safe_load((ROOT / "parm" / "config_mdt_var.yaml").read_text())
         mask = variables["aod_550"]["region_mask"]
-        self.assertEqual(output["statistics"]["stats"]["region_mask"], mask)
+        stats = output["statistics"]["model_comparison_stats_aod_550"]
+        self.assertEqual(stats["region_mask"], mask)
         for name in ("pair_gefs_aeronet", "pair_gcafs_aeronet"):
             self.assertEqual(output["pairing"][name]["mask"], mask)
-        self.assertIn("{region}", output["statistics"]["stats"]["kwargs"]["savename"])
+        self.assertIn("{region}", stats["kwargs"]["savename"])
 
     def test_statistics_reject_conflicting_region_masks(self):
         base = deepcopy(self.gcafs_base)
@@ -752,7 +769,7 @@ class MDTSetupTests(unittest.TestCase):
         (self.directory / "config_mdt.yaml").write_text(yaml.safe_dump(mdt))
         self.generate(base, script_dir=self.directory)
         output = yaml.safe_load((self.directory / "config_mdt_analysis.yaml").read_text())
-        stats = output["statistics"]["stats"]
+        stats = output["statistics"]["pair_gcafs_ghcnh_stats_temperature_2m"]
         self.assertEqual(stats["region_mask"], "giorgi")
         self.assertEqual(stats["regions"], ["WNA"])
         self.assertEqual(stats["kwargs"]["savename"], "stats_{region}.md")
@@ -807,7 +824,7 @@ class MDTSetupTests(unittest.TestCase):
         (self.directory / "config_mdt.yaml").write_text(yaml.safe_dump(mdt))
         self.generate(base, script_dir=self.directory)
         output = yaml.safe_load((self.directory / "config_mdt_analysis.yaml").read_text())
-        self.assertEqual(output["statistics"]["stats"]["metrics"], ["mae"])
+        self.assertEqual(output["statistics"]["model_comparison_stats_aod_550"]["metrics"], ["mae"])
 
     def test_statistics_lookup_list_rejects_duplicate_and_invalid_names(self):
         base = deepcopy(self.base)
@@ -897,7 +914,7 @@ class MDTSetupTests(unittest.TestCase):
         output = yaml.safe_load((self.directory / "config_mdt_analysis.yaml").read_text())
 
         for section, name, fields, expected in (
-            ("statistics", "stats", ("obs_var", "mod_var"), ("other_obs", "other_model")),
+            ("statistics", "pair_gcafs_ghcnh_stats_temperature_2m", ("obs_var", "mod_var"), ("other_obs", "other_model")),
             ("plots", "spatial", ("col1", "col2"), ("preset_obs", "model_changed")),
             ("plots", "scatter_wind_10m", ("var1", "var2"), ("preset_obs", "wind_model_changed")),
         ):
@@ -1017,10 +1034,10 @@ class MDTSetupTests(unittest.TestCase):
         self.generate(base)
         output = yaml.safe_load((self.directory / "config_mdt_analysis.yaml").read_text())
         for name, expected in (
-            ("stats_dewpoint", ("dewpoint_temperature_2m", "DPT")),
-            ("stats_pressure", ("surface_pressure", "PRES")),
-            ("stats_u_wind_10m", ("u_wind_10m", "UGRD")),
-            ("stats_v_wind_10m", ("v_wind_10m", "VGRD")),
+            ("pair_gcafs_ghcnh_stats_dewpoint", ("dewpoint_temperature_2m", "DPT")),
+            ("pair_gcafs_ghcnh_stats_pressure", ("surface_pressure", "PRES")),
+            ("pair_gcafs_ghcnh_stats_u_wind_10m", ("u_wind_10m", "UGRD")),
+            ("pair_gcafs_ghcnh_stats_v_wind_10m", ("v_wind_10m", "VGRD")),
         ):
             kwargs = output["statistics"][name]["kwargs"]
             self.assertEqual((kwargs["obs_var"], kwargs["mod_var"]), expected)
@@ -1072,7 +1089,7 @@ class MDTSetupTests(unittest.TestCase):
                 )
                 self.assertEqual(
                     {name: config["input"] for name, config in output["statistics"].items()},
-                    {"stats": first, "dewpoint_stats": first, "wind_stats": second},
+                    {f"{first}_stats_temperature_2m": first, "dewpoint_stats": first, "wind_stats": second},
                 )
                 self.assertEqual(
                     {name: config["input"] for name, config in output["plots"].items()},
@@ -1082,7 +1099,7 @@ class MDTSetupTests(unittest.TestCase):
                     {name: config["kwargs"]["savename"] for name, config
                      in output["statistics"].items()},
                     {
-                        "stats": "gcafs_ghcnh_stats_temperature_2m_{region}.md",
+                        f"{first}_stats_temperature_2m": "gcafs_ghcnh_stats_temperature_2m_{region}.md",
                         "dewpoint_stats": "gcafs_ghcnh_dewpoint_stats_temperature_2m_{region}.md",
                         "wind_stats": "gcafs_ghcnh_2_wind_stats_temperature_2m_{region}.md",
                     },
@@ -1569,7 +1586,7 @@ class MDTSetupTests(unittest.TestCase):
             output["reductions"]["gfs_igra_profile_average"],
             self.mdt["reductions"]["gfs_igra_profile_average"],
         )
-        self.assertEqual(output["statistics"]["stats"]["input"], "gfs_igra_profile_average")
+        self.assertEqual(output["statistics"]["gfs_igra_profile_average_stats_temperature"]["input"], "gfs_igra_profile_average")
         self.assertEqual(output["plots"]["vertical_profile"]["input"], "gfs_igra_profile_average")
 
     def test_statistics_and_plots_select_pairing_reduction_and_combine(self):
@@ -1607,7 +1624,7 @@ class MDTSetupTests(unittest.TestCase):
         output = yaml.safe_load((self.directory / "config_mdt_analysis.yaml").read_text())
         self.assertEqual(
             {name: entry["input"] for name, entry in output["statistics"].items()},
-            {"dewpoint_stats": "pair_gfs_igra", "stats": "gfs_igra_profile_average",
+            {"dewpoint_stats": "pair_gfs_igra", "gfs_igra_profile_average_stats_temperature": "gfs_igra_profile_average",
              "aod_stats": "model_comparison"},
         )
         self.assertEqual(
@@ -1649,7 +1666,7 @@ class MDTSetupTests(unittest.TestCase):
         for section, key, pair, variable, fields in (
             ("statistics", f"{gefs}_stats_aod_550", gefs, "aod_550", ("aod_550nm", "totAOD550")),
             ("statistics", f"{gefs}_stats_temperature_2m", gefs, "temperature_2m", ("temperature_obs", "TMP")),
-            ("statistics", f"{gcafs}_stats", gcafs, "wind_10m", ("wind_obs", "WSPD_10maboveground")),
+            ("statistics", f"{gcafs}_stats_wind_10m", gcafs, "wind_10m", ("wind_obs", "WSPD_10maboveground")),
             ("plots", f"{gefs}_spatial", gefs, "temperature_2m", ("temperature_obs", "TMP")),
             ("plots", f"{gcafs}_spatial", gcafs, "temperature_2m", ("temperature_obs", "TMP")),
             ("plots", "scatter", gcafs, "wind_10m", ("wind_obs", "WSPD_10maboveground")),
@@ -1687,7 +1704,7 @@ class MDTSetupTests(unittest.TestCase):
         self.generate(base)
         output = yaml.safe_load((self.directory / "config_mdt_analysis.yaml").read_text())["statistics"]
         for key, input_name, variable, expected_fields in (
-            (f"{first}_stats", first, "temperature", ("temp", "temperature")),
+            (f"{first}_stats_temperature", first, "temperature", ("temp", "temperature")),
             (f"{second}_stats_wind_10m", second, "wind_10m", ("wind_speed", "WSPD_10maboveground")),
             (f"{second}_stats_temperature_2m", second, "temperature_2m", ("temperature", "TMP")),
         ):
@@ -1736,6 +1753,11 @@ class MDTSetupTests(unittest.TestCase):
         (self.directory / "config_mdt.yaml").write_text(yaml.safe_dump(mdt))
         self.generate(base, script_dir=self.directory)
         output = yaml.safe_load((self.directory / "config_mdt_analysis.yaml").read_text())
+        self.assertEqual(set(output["statistics"]), {
+            "pair_met_multi_stats_humidity",
+            "pair_aer_multi_stats_pm25",
+            "pair_era5_grid_stats_pressure",
+        })
         self.assertEqual(
             {item["input"]: (item["kwargs"]["obs_var"], item["kwargs"]["mod_var"])
              for item in output["statistics"].values()},

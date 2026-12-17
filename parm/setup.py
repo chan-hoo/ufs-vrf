@@ -362,11 +362,21 @@ def expand_mdt_variable_lookups(
             if not isinstance(overrides, dict):
                 raise ValueError(f"{context}: variable lookup kwargs must be a mapping.")
             variable = lookup.get("variable")
-            if multiple:
+            input_name = entry.get("input") if isinstance(entry, dict) else None
+            shared_statistics = (
+                section == "statistics"
+                and group_names.get(name, name) == "stats"
+                and isinstance(input_name, str)
+                and bool(input_name)
+            )
+            if multiple or shared_statistics:
                 if not isinstance(variable, str) or not re.fullmatch(r"[A-Za-z0-9_][A-Za-z0-9_.-]*", variable):
                     name_type = "plot" if section == "plots" else "statistics"
                     raise ValueError(f"{context}: each variable must be a valid {name_type}-name component.")
-                output_name = f"{name}_{variable}"
+                output_name = (
+                    f"{input_name}_stats_{variable}"
+                    if shared_statistics else f"{name}_{variable}"
+                )
                 expanded_names.add(output_name)
                 group_names[output_name] = f"{group_names.get(name, name)}_{variable}"
             else:
