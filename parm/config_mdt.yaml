@@ -350,7 +350,7 @@ pairing:
     source: "gcafs_met"
     target: "era5_obs"
     method: "bilinear"
-    mask: giorgi
+    mask: ipcc_ar6
     kwargs:
       time_tolerance: "3h"
 
@@ -441,7 +441,7 @@ pairing:
     sources: ["gcafs_met", "gefs_ctrl"]
     target: "ghcnh_obs"
     method: "bilinear"
-    mask: giorgi              # MONET attaches the AR6 label here
+    mask: ipcc_ar6
     kwargs:
       time_tolerance: "3h"
 

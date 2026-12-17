@@ -57,6 +57,7 @@ pressure:
   metrics: [rmse, mb, mae, r2]
   gcafs: PRES
   gefs: PRES
+  ghcnh: station_level_pressure
   era5: surface_pressure
   ndbc: air_pressure
 
