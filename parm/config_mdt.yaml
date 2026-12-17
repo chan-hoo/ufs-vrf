@@ -544,8 +544,8 @@ plots:
     kwargs:
       savename: '{{ pair_name }}_{{ group_key }}{{ variable_suffix }}.png'
       title: '{{ app.forecast_type | upper }} vs {{ app.truth_obs_model | upper }} Bias {{ variable | upper }}'
-      resolution: "10m"
-      states:
+      resolution: "10m" # Choose "10m", "50m", or "110m".
+      states:  # Set to false to hide state and province borders.
         edgecolor: gray
         linewidth: 0.5
         linestyle: ':'

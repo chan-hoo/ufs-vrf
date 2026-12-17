@@ -665,6 +665,27 @@ class MDTSetupTests(unittest.TestCase):
                             ("longitude", "latitude"),
                         )
 
+    def test_ghcnh_sample_spatial_map_options(self):
+        base = deepcopy(self.gcafs_base)
+        base["task_list"] = ["mdt_analysis"]
+        options = base["tasks"]["mdt_analysis"]["variable_lookups"]["plots"][
+            "pair_gcafs_ghcnh"
+        ]["kwargs"]["spatial"]
+        self.assertEqual(options["resolution"], "50m")
+        self.assertIs(options["states"], False)
+        for resolution, states in (
+            ("10m", {"edgecolor": "gray", "linewidth": 0.5, "linestyle": ":"}),
+            ("50m", False),
+            ("110m", True),
+        ):
+            with self.subTest(resolution=resolution, states=states):
+                options.update(resolution=resolution, states=states)
+                self.generate(base)
+                output = yaml.safe_load((self.directory / "config_mdt_analysis.yaml").read_text())
+                kwargs = output["plots"]["spatial"]["kwargs"]
+                self.assertEqual(kwargs["resolution"], resolution)
+                self.assertEqual(kwargs["states"], states)
+
     def test_shared_statistics_expand_variables_and_use_catalog_metrics(self):
         base = deepcopy(self.gcafs_base)
         base["task_list"] = ["mdt_analysis"]

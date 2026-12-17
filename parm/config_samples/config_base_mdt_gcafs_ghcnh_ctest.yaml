@@ -49,7 +49,11 @@ tasks:
           observation: "{{ app.truth_obs_model | lower }}"
           model: "{{ app.forecast_type }}"
           kwargs:
-            spatial: {lon_coord: longitude, lat_coord: latitude}
+            spatial:
+              lon_coord: longitude
+              lat_coord: latitude
+              resolution: "50m"  # Choose "10m", "50m", or "110m".
+              states: false
     hpc:
       memory_per_node: null
       nprocs: 4
