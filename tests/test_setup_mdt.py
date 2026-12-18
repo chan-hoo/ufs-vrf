@@ -839,7 +839,7 @@ class MDTSetupTests(unittest.TestCase):
             self.assertEqual(entry["metrics"], expected_metrics)
             self.assertEqual(entry["input"], "pair_gcafs_ghcnh")
             self.assertEqual(entry["region_mask"], variables[variable]["region_mask"])
-            self.assertEqual(entry["regions"], "all")
+            self.assertEqual(entry["regions"], variables[variable]["regions"])
             self.assertEqual(entry["kwargs"]["savename"], f"gcafs_ghcnh_stats_{variable}_{{region}}.md")
         self.assertEqual(
             (stats["pair_gcafs_ghcnh_stats_dewpoint"]["kwargs"]["obs_var"],
@@ -893,12 +893,56 @@ class MDTSetupTests(unittest.TestCase):
         self.assertEqual(stats["kwargs"]["savename"], "stats_{region}.md")
         self.assertEqual(output["pairing"]["pair_gcafs_ghcnh"]["mask"], "giorgi")
 
+    def test_statistics_regions_follow_each_variable_and_lookup_overrides(self):
+        base = deepcopy(self.gcafs_base)
+        base["task_list"] = ["mdt_analysis"]
+        path = self.directory / "config_mdt_var.yaml"
+        variables = yaml.safe_load(path.read_text())
+        variables["temperature_2m"]["regions"] = ["WNA", "ENA"]
+        variables["dewpoint"]["regions"] = "all"
+        path.write_text(yaml.safe_dump(variables))
+        (self.directory / "config_mdt.yaml").write_text(yaml.safe_dump(self.mdt))
+        self.generate(base, script_dir=self.directory)
+        stats = yaml.safe_load((self.directory / "config_mdt_analysis.yaml").read_text())["statistics"]
+        self.assertEqual(stats["pair_gcafs_ghcnh_stats_temperature_2m"]["regions"], ["WNA", "ENA"])
+        self.assertEqual(stats["pair_gcafs_ghcnh_stats_dewpoint"]["regions"], "all")
+
+        del variables["temperature_2m"]["regions"]
+        path.write_text(yaml.safe_dump(variables))
+        base["tasks"]["mdt_analysis"]["variable_lookups"]["statistics"]["pair_gcafs_ghcnh"]["variable_kwargs"] = {
+            "temperature_2m": {"regions": ["MED"]},
+        }
+        self.generate(base, script_dir=self.directory)
+        stats = yaml.safe_load((self.directory / "config_mdt_analysis.yaml").read_text())["statistics"]
+        temp = stats["pair_gcafs_ghcnh_stats_temperature_2m"]
+        self.assertEqual(temp["regions"], ["MED"])
+        self.assertEqual(temp["kwargs"]["regions"], ["MED"])
+        self.assertEqual(stats["pair_gcafs_ghcnh_stats_dewpoint"]["regions"], "all")
+
+    def test_statistics_reject_missing_or_invalid_catalog_regions(self):
+        base = deepcopy(self.gcafs_base)
+        base["task_list"] = ["mdt_analysis"]
+        path = self.directory / "config_mdt_var.yaml"
+        variables = yaml.safe_load(path.read_text())
+        (self.directory / "config_mdt.yaml").write_text(yaml.safe_dump(self.mdt))
+        for regions in (None, [], ["WNA", ""], ["WNA", 1], "WNA", 1):
+            with self.subTest(regions=regions):
+                variables["temperature_2m"]["regions"] = regions
+                path.write_text(yaml.safe_dump(variables))
+                with self.assertRaisesRegex(ValueError, "invalid or missing regions.*temperature_2m"):
+                    self.generate(base, script_dir=self.directory)
+        del variables["temperature_2m"]["regions"]
+        path.write_text(yaml.safe_dump(variables))
+        with self.assertRaisesRegex(ValueError, "invalid or missing regions.*temperature_2m"):
+            self.generate(base, script_dir=self.directory)
+
     def test_statistics_reject_missing_or_invalid_catalog_mask(self):
         base = deepcopy(self.gcafs_base)
         base["task_list"] = ["mdt_analysis"]
         variables_path = self.directory / "config_mdt_var.yaml"
         variables = yaml.safe_load(variables_path.read_text())
         (self.directory / "config_mdt.yaml").write_text(yaml.safe_dump(self.mdt))
+        variables["temperature_2m"]["regions"] = "all"
         for mask, error in ((None, "requires a region_mask"), (" ", "invalid region_mask")):
             with self.subTest(mask=mask):
                 variables["temperature_2m"]["region_mask"] = mask
@@ -2046,6 +2090,67 @@ class MDTSetupTests(unittest.TestCase):
         plots = yaml.safe_load((self.directory / "config_mdt_analysis.yaml").read_text())["plots"]
         self.assertEqual(plots["perf_warm_met_multi"]["type"], "performance")
         self.assertEqual(plots["taylor_met_multi"]["type"], "taylor")
+
+    def test_regional_plots_follow_each_variable_regions_and_mask(self):
+        base = deepcopy(self.experiment_base)
+        base["task_list"] = ["mdt_analysis"]
+        task = base["tasks"]["mdt_analysis"]
+        for plot in ("bias_maps", "perf_warm", "radar", "taylor"):
+            task["groups"]["plots"]["pair_met_multi"][plot].append("dewpoint")
+        variables_path = self.directory / "config_mdt_var.yaml"
+        variables = yaml.safe_load(variables_path.read_text())
+        variables["temperature_2m"]["regions"] = ["WNA", "MED"]
+        variables["dewpoint"]["regions"] = "all"
+        variables_path.write_text(yaml.safe_dump(variables))
+        (self.directory / "config_mdt.yaml").write_text(yaml.safe_dump(self.mdt))
+
+        self.generate(base, script_dir=self.directory)
+        plots = yaml.safe_load((self.directory / "config_mdt_analysis.yaml").read_text())["plots"]
+        for plot in ("bias_maps", "perf_warm", "radar", "taylor"):
+            for variable in ("temperature_2m", "dewpoint"):
+                with self.subTest(plot=plot, variable=variable):
+                    entry = plots[f"{plot}_met_multi_{variable}"]
+                    self.assertEqual(entry["regions"], variables[variable]["regions"])
+                    self.assertEqual(entry["region_mask"], variables[variable]["region_mask"])
+
+    def test_regional_plot_overrides_and_invalid_catalog_regions(self):
+        variables_path = self.directory / "config_mdt_var.yaml"
+        variables = yaml.safe_load(variables_path.read_text())
+        del variables["temperature_2m"]["regions"]
+        variables_path.write_text(yaml.safe_dump(variables))
+        lookup = {"plots": {"example": {
+            "variable": "temperature_2m", "observation": "ghcnh", "model": "gcafs",
+        }}}
+
+        def config(regions, kwargs=None):
+            return {"plots": {"example": {
+                "region_mask": None, "regions": regions,
+                "kwargs": {"var1": None, "var2": None, **(kwargs or {})},
+            }}}
+
+        for regions, kwargs, expected in (
+            (["WNA"], {}, ["WNA"]),
+            (None, {"regions": ["MED"]}, ["MED"]),
+            (None, {"regions": "all"}, "all"),
+        ):
+            with self.subTest(regions=regions, kwargs=kwargs):
+                task_config = config(regions, kwargs)
+                setup.resolve_mdt_variables(task_config, lookup, variables_path, "analysis")
+                entry = task_config["plots"]["example"]
+                self.assertEqual(entry["regions"], expected)
+                self.assertNotIn("regions", entry["kwargs"])
+                self.assertEqual(entry["region_mask"], variables["temperature_2m"]["region_mask"])
+
+        for invalid in (None, [], "WNA", ["WNA", 1]):
+            with self.subTest(invalid=invalid):
+                variables["temperature_2m"]["regions"] = invalid
+                variables_path.write_text(yaml.safe_dump(variables))
+                with self.assertRaisesRegex(ValueError, "invalid or missing regions"):
+                    setup.resolve_mdt_variables(config(None), lookup, variables_path, "analysis")
+        with self.assertRaisesRegex(ValueError, "plots entry 'example' has unresolved regions"):
+            setup.resolve_mdt_variables(
+                {"plots": {"example": {"regions": None, "kwargs": {}}}}, {}, variables_path, "analysis",
+            )
 
     def test_bias_map_mask_and_radar_metrics_follow_variable(self):
         base = deepcopy(self.experiment_base)

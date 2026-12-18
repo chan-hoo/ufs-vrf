@@ -1,5 +1,6 @@
 aod_550:
   region_mask: ipcc_ar6
+  regions: [WNA, ENA, MED, EAS, WAF, SAS]
   metrics: [rmse, mb, mae, mse, mape, ioa_m, fac2, r2, d1, e1, ac, fss, vets, wassersteindistance]
   gcafs: totAOD550
   gefs: totAOD550
@@ -7,6 +8,7 @@ aod_550:
 
 aod_551:
   region_mask: ipcc_ar6
+  regions: [WNA, ENA, MED, EAS, WAF, SAS]
   metrics: [rmse, mb, mae, mse, mape, ioa_m, fac2, r2, d1, e1, ac, fss, vets, wassersteindistance]
   gcafs: totAOD550
   gefs: totAOD550
@@ -14,6 +16,7 @@ aod_551:
 
 aod_mean:
   region_mask: ipcc_ar6
+  regions: [WNA, ENA, MED, EAS, WAF, SAS]
   metrics: [rmse, mb, mae, mse, mape, ioa_m, fac2, r2, d1, e1, ac, fss, vets, wassersteindistance]
   gcafs: totAOD550
   gefs: totAOD550
@@ -21,6 +24,7 @@ aod_mean:
 
 dewpoint:
   region_mask: ipcc_ar6
+  regions: all
   metrics: [rmse, mb, mae, r2, ioa_m]
   gcafs: DPT
   gcafs_gefs: dew_point_temperature
@@ -32,6 +36,7 @@ dewpoint:
 
 humidity:
   region_mask: ipcc_ar6
+  regions: all
   metrics: [rmse, mb, mae, r2, ioa_m]
   gcafs: RH
   gcafs_gefs: relative_humidity
@@ -43,13 +48,15 @@ humidity:
 
 lwdown:
   region_mask: ipcc_ar6
+  regions: [WNA, ENA, MED, EAS, WAF, SAS]
   metrics: [rmse, mb, mae, r2, ioa_m]
   gcafs: DLWRF
   surfrad: dw_ir
 
 pm25:
   region_mask: ipcc_ar6
-  metrics: [rmse, mb, mae, r2, ioa_m, fac2]
+  regions: all
+  metrics: [rmse, mb, mae, r2, fac2]
   gcafs: tot_pm25_param193
   gcafs_gefs: tot_pm25_param193
   gefs: tot_pm25_param193
@@ -57,7 +64,8 @@ pm25:
 
 pressure:
   region_mask: ipcc_ar6
-  metrics: [rmse, mb, mae, r2]
+  regions: all
+  metrics: [rmse, mb, mae, r2, ioa_m]
   gcafs: PRES
   gcafs_gefs: pressure
   gefs: PRES
@@ -67,6 +75,7 @@ pressure:
 
 sst:
   region_mask: ipcc_ar6
+  regions: [WNA, ENA, MED, EAS, WAF, SAS]
   metrics: [rmse, mb, mae, r2]
   gcafs: TMP
   ghrsst: sea_surface_temperature
@@ -74,18 +83,21 @@ sst:
 
 swdown:
   region_mask: ipcc_ar6
+  regions: [WNA, ENA, MED, EAS, WAF, SAS]
   metrics: [rmse, mb, mae, r2, ioa_m]
   gcafs: DSWRF
   surfrad: ghi
 
 temperature:
   region_mask: ipcc_ar6
+  regions: [WNA, ENA, MED, EAS, WAF, SAS]
   metrics: [rmse, mb, mae, mse, mape, ioa_m, fac2, r2, d1, e1, ac]
   gfs: temperature
   igra: temp
 
 temperature_2m:
   region_mask: ipcc_ar6
+  regions: all
   metrics: [rmse, mb, mae, mse, mape, ioa_m, fac2, r2, d1, e1, ac]
   gcafs: TMP
   gcafs_gefs: temperature
@@ -98,7 +110,8 @@ temperature_2m:
 
 u_wind_10m:
   region_mask: ipcc_ar6
-  metrics: [rmse, mb, mae, r2]
+  regions: [WNA, ENA, MED, EAS, WAF, SAS]
+  metrics: [rmse, mb]
   gcafs: UGRD
   gcafs_gefs: u_wind
   gefs: UGRD
@@ -109,7 +122,8 @@ u_wind_10m:
 
 v_wind_10m:
   region_mask: ipcc_ar6
-  metrics: [rmse, mb, mae, r2]
+  regions: [WNA, ENA, MED, EAS, WAF, SAS]
+  metrics: [rmse, mb]
   gcafs: VGRD
   gcafs_gefs: v_wind
   gefs: VGRD
@@ -120,7 +134,8 @@ v_wind_10m:
 
 wind_10m:
   region_mask: ipcc_ar6
-  metrics: [rmse, mb, mae, mse, mape, ioa_m, fac2, r2, d1, e1, ac]
+  regions: all
+  metrics: [rmse, mb, mae, r2, ioa_m]
   gcafs: WSPD_10maboveground
   gcafs_gefs: WSPD_10maboveground
   gefs: WSPD_10maboveground

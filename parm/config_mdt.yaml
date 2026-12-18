@@ -212,7 +212,7 @@ data:
     family: era5
     options:
       source: aws            # anonymous public Icechunk (arco = GCS fallback)
-      variables: ["temperature_2m", "dewpoint_temperature_2m", "u_wind_10m", "v_wind_10m", "surface_pressure"]
+      variables: ["temperature_2m", "u_wind_10m", "v_wind_10m"]
       dates: []  # Filled by setup.py.
     # bbox: [-130.0, 20.0, -60.0, 55.0]     # CONUS (west, south, east, north)
 
@@ -428,7 +428,7 @@ reductions:
     # Collapses ONLY the spatial station dimensions, keeping vertical levels intact
     dim: "node"
 
-# Variable fields, metrics, and the region mask are filled from task variable_lookups.
+# Variable fields, metrics, regions, and the region mask are filled from task variable_lookups.
 # Shared stats entries are named {input}_stats_{variable} in generated configs.
 # setup.py adds the mask to upstream pairings and {region} to output filenames.
 # Regional statistics cannot share a pairing across masks or follow a reduction.
@@ -436,19 +436,19 @@ statistics:
   stats:
     input: null  # Filled by setup.py.
     region_mask: null
-    regions: all
+    regions: null
     metrics: null
     kwargs:
       obs_var: null
       mod_var: null
       savename: "{{ pair_name }}_{{ group_key }}{{ variable_suffix }}.md"
 
-# Shared plots; variable names and optional kwargs come from variable_lookups.
+# Shared plots; variable names and regional settings come from variable_lookups.
 plots:
   bias_maps:
     input: null
     region_mask: null
-    regions: ["WNA", "ENA"]
+    regions: null
     type: "spatial_bias_scatter"
     kwargs:
       savename: '{{ pair_name }}_{{ group_key }}{{ variable_suffix }}_{region}.png'
@@ -469,7 +469,8 @@ plots:
   perf_warm:
     input: null
     type: performance
-    regions: ["WNA", "MED"]
+    region_mask: null
+    regions: null
     kwargs:
       obs_var: null
       mod_var: null
@@ -480,7 +481,8 @@ plots:
   radar:
     input: null
     type: "radar"
-    regions: ["WNA", "ENA", "MED"]
+    region_mask: null
+    regions: null
     kwargs:
       obs_var: null
       mod_var: null
@@ -580,7 +582,8 @@ plots:
   taylor:
     input: null
     type: taylor
-    regions: ["WNA", "MED"]
+    region_mask: null
+    regions: null
     kwargs:
       var1: null
       var2: null

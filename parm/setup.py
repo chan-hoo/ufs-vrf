@@ -690,6 +690,24 @@ def resolve_mdt_variables(
             kwargs = item.get("kwargs")
             if not isinstance(kwargs, dict):
                 raise ValueError(f"{context}: variable_lookup requires a kwargs mapping.")
+            if "regions" in item and item["regions"] is None:
+                regions = kwargs.get("regions")
+                if regions is None:
+                    regions = mapping.get("regions")
+                    regions_source = f"variable {variable_name!r} in {variable_path}"
+                else:
+                    regions_source = "kwargs.regions"
+                if regions != "all" and not (
+                    isinstance(regions, list) and regions
+                    and all(isinstance(region, str) and region.strip() for region in regions)
+                ):
+                    raise ValueError(
+                        f"{context}: invalid or missing regions from {regions_source}; "
+                        "expected 'all' or a non-empty list of region names."
+                    )
+                item["regions"] = deepcopy(regions)
+                if section == "plots":
+                    kwargs.pop("regions", None)
             metrics_target = item if section == "statistics" else kwargs
             if (
                 (section == "statistics" or item.get("type") == "radar")
@@ -775,6 +793,11 @@ def resolve_mdt_variables(
             if section == "statistics" and "metrics" in item and item["metrics"] is None:
                 raise ValueError(
                     f"Task '{task_name}': statistics entry {name!r} has unresolved metrics; "
+                    "specify variable_lookups in config_base.yaml."
+                )
+            if "regions" in item and item["regions"] is None:
+                raise ValueError(
+                    f"Task '{task_name}': {section} entry {name!r} has unresolved regions; "
                     "specify variable_lookups in config_base.yaml."
                 )
 
