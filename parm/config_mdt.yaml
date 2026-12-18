@@ -447,10 +447,9 @@ statistics:
 plots:
   bias_maps:
     input: null
-    region_mask: null
     type: "spatial_bias_scatter"
     kwargs:
-      savename: '{{ pair_name }}_{{ group_key }}{{ variable_suffix }}_{region}.png'
+      savename: '{{ pair_name }}_{{ group_key }}{{ variable_suffix }}.png'
       title: '{{ app.forecast_type | upper }} vs {{ app.truth_obs_model | upper }} Bias'
       col1: null
       col2: null

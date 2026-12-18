@@ -2114,7 +2114,10 @@ class MDTSetupTests(unittest.TestCase):
                         self.assertNotIn("regions", entry)
                     else:
                         self.assertEqual(entry["regions"], variables[variable]["regions"])
-                    self.assertEqual(entry["region_mask"], variables[variable]["region_mask"])
+                    if plot == "bias_maps":
+                        self.assertNotIn("region_mask", entry)
+                    else:
+                        self.assertEqual(entry["region_mask"], variables[variable]["region_mask"])
 
     def test_regional_plot_overrides_and_invalid_catalog_regions(self):
         variables_path = self.directory / "config_mdt_var.yaml"
@@ -2155,7 +2158,7 @@ class MDTSetupTests(unittest.TestCase):
                 {"plots": {"example": {"regions": None, "kwargs": {}}}}, {}, variables_path, "analysis",
             )
 
-    def test_bias_map_mask_and_radar_metrics_follow_variable(self):
+    def test_bias_map_without_regions_and_radar_metrics_follow_variable(self):
         base = deepcopy(self.experiment_base)
         base["task_list"] = ["mdt_analysis"]
         task = base["tasks"]["mdt_analysis"]
@@ -2163,11 +2166,11 @@ class MDTSetupTests(unittest.TestCase):
         with self.assertLogs(setup.logger, level="WARNING") as logs:
             self.generate(base)
         plots = yaml.safe_load((self.directory / "config_mdt_analysis.yaml").read_text())["plots"]
-        variables = yaml.safe_load((ROOT / "parm" / "config_mdt_var.yaml").read_text())
         for pair in ("met_multi", "era5_grid"):
             plot = plots[f"bias_maps_{pair}"]
-            self.assertEqual(plot["region_mask"], variables["temperature_2m"]["region_mask"])
-            self.assertEqual(plot["kwargs"]["savename"], f"{pair}_bias_maps_temperature_2m_{{region}}.png")
+            self.assertNotIn("region_mask", plot)
+            self.assertNotIn("regions", plot)
+            self.assertEqual(plot["kwargs"]["savename"], f"{pair}_bias_maps_temperature_2m.png")
         self.assertEqual(plots["radar_met_multi_temperature_2m"]["type"], "radar")
         self.assertEqual(
             plots["radar_met_multi_temperature_2m"]["kwargs"]["metrics"],
@@ -2208,6 +2211,7 @@ class MDTSetupTests(unittest.TestCase):
         }
         mdt = deepcopy(self.mdt)
         mdt["plots"]["bias_maps"]["region_mask"] = "giorgi"
+        mdt["plots"]["bias_maps"]["kwargs"]["savename"] = "bias_{region}.png"
         mdt_path = self.directory / "config_mdt.yaml"
         mdt_path.write_text(yaml.safe_dump(mdt))
         self.generate(base, script_dir=self.directory)
@@ -2232,7 +2236,7 @@ class MDTSetupTests(unittest.TestCase):
             with self.subTest(pair=pair):
                 plot = plots[f"bias_maps_{pair}"]
                 self.assertEqual(plot["input"], f"pair_{pair}")
-                self.assertEqual(plot["kwargs"]["savename"], f"{pair}_bias_maps_temperature_2m_{{region}}.png")
+                self.assertEqual(plot["kwargs"]["savename"], f"{pair}_bias_maps_temperature_2m.png")
                 self.assertNotIn(f"pair_{pair}_bias_maps", plots)
 
         base["tasks"]["mdt_analysis"]["groups"]["plots"]["pair_era5_grid"]["bias_maps"].append("pressure")
