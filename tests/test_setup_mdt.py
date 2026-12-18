@@ -1864,6 +1864,41 @@ class MDTSetupTests(unittest.TestCase):
         for pair in output["pairing"].values():
             self.assertEqual(pair["mask"], "ipcc_ar6")
 
+    def test_statistics_kwargs_can_target_input_and_variable(self):
+        base = deepcopy(self.experiment_base)
+        base["task_list"] = ["mdt_analysis"]
+        task = base["tasks"]["mdt_analysis"]
+        stats_lookups = task["variable_lookups"]["statistics"]
+        self.generate(base)
+        stats = yaml.safe_load((self.directory / "config_mdt_analysis.yaml").read_text())["statistics"]
+        for variable in ("temperature_2m", "u_wind_10m"):
+            self.assertEqual(stats[f"pair_era5_grid_stats_{variable}"]["kwargs"]["dim"], ["time"])
+        self.assertNotIn("dim", stats["pair_met_multi_stats_temperature_2m"]["kwargs"])
+        self.assertNotIn("dim", stats["pair_aer_multi_stats_pm25"]["kwargs"])
+
+        stats_lookups["pair_era5_grid"]["variable_kwargs"] = {
+            "u_wind_10m": {"dim": ["time", "level"]},
+        }
+        self.generate(base)
+        stats = yaml.safe_load((self.directory / "config_mdt_analysis.yaml").read_text())["statistics"]
+        self.assertEqual(stats["pair_era5_grid_stats_temperature_2m"]["kwargs"]["dim"], ["time"])
+        self.assertEqual(stats["pair_era5_grid_stats_u_wind_10m"]["kwargs"]["dim"], ["time", "level"])
+
+    def test_statistics_kwargs_reject_invalid_overrides(self):
+        pair = "pair_era5_grid"
+        for extra, error in (
+            ({"kwargs": []}, "kwargs must be a mapping"),
+            ({"variable_kwargs": []}, "variable_kwargs must be a mapping"),
+            ({"variable_kwargs": {"missing": {}}}, "variable 'missing' is not selected"),
+            ({"variable_kwargs": {"temperature_2m": []}}, "kwargs must be a mapping"),
+        ):
+            with self.subTest(extra=extra):
+                base = deepcopy(self.experiment_base)
+                base["task_list"] = ["mdt_analysis"]
+                base["tasks"]["mdt_analysis"]["variable_lookups"]["statistics"][pair].update(extra)
+                with self.assertRaisesRegex(ValueError, error):
+                    self.generate(base)
+
     def test_plot_variables_selected_by_input_and_plot_type(self):
         base = deepcopy(self.gcafs_base)
         base["task_list"] = ["mdt_analysis"]
@@ -1896,6 +1931,46 @@ class MDTSetupTests(unittest.TestCase):
         self.assertNotIn("lon_coord", plots["scatter"]["kwargs"])
         self.assertEqual(plots["scatter"]["kwargs"]["savename"], "gcafs_ghcnh_scatter_wind_10m.png")
 
+    def test_timeseries_frequency_is_configurable_per_plot(self):
+        base = deepcopy(self.experiment_base)
+        base["app"]["truth_obs_model"] = "ghcnh"
+        base["task_list"] = ["mdt_analysis"]
+        task = base["tasks"]["mdt_analysis"]
+        pair = "pair_met_multi"
+        roles = task["variable_lookups"]["plots"][pair]
+        roles["kwargs"] = {"timeseries_bias": roles["kwargs"]["timeseries_bias"]}
+        roles["kwargs"]["timeseries_bias"].pop("freq")
+        roles.pop("variable_kwargs")
+        task["groups"] = {
+            "pairing": [pair],
+            "plots": {pair: {
+                "timeseries_bias": ["temperature_2m", "wind_10m"],
+                "timeseries_rmse": ["temperature_2m"],
+            }},
+        }
+        task["variable_lookups"] = {"plots": {pair: roles}}
+
+        self.generate(base)
+        plots = yaml.safe_load((self.directory / "config_mdt_analysis.yaml").read_text())["plots"]
+        for variable in ("temperature_2m", "wind_10m"):
+            self.assertEqual(plots[f"timeseries_bias_{variable}"]["kwargs"]["freq"], "1D")
+        self.assertEqual(plots["timeseries_rmse"]["kwargs"]["freq"], "1D")
+        self.assertEqual(plots["timeseries_rmse"]["kwargs"]["stat"], "rmse")
+
+        roles["kwargs"]["timeseries_rmse"] = {"freq": "3h"}
+        self.generate(base)
+        plots = yaml.safe_load((self.directory / "config_mdt_analysis.yaml").read_text())["plots"]
+        self.assertEqual(plots["timeseries_rmse"]["kwargs"]["freq"], "3h")
+        self.assertEqual(plots["timeseries_rmse"]["kwargs"]["stat"], "rmse")
+
+    def test_openaq_sample_uses_three_hour_timeseries(self):
+        path = ROOT / "parm" / "config_samples" / "config_base_mdt_gcafs_openaq_ctest.yaml"
+        base = yaml.safe_load(path.read_text())
+        base["task_list"] = ["mdt_analysis"]
+        self.generate(base)
+        plots = yaml.safe_load((self.directory / "config_mdt_analysis.yaml").read_text())["plots"]
+        self.assertEqual(plots["timeseries_bias"]["kwargs"]["freq"], "3h")
+
     def test_scorecards_reference_selected_statistics(self):
         base = deepcopy(self.experiment_base)
         base["task_list"] = ["mdt_analysis"]
@@ -1915,7 +1990,64 @@ class MDTSetupTests(unittest.TestCase):
                 self.assertEqual(plots[scorecard]["kwargs"]["savename"], f"met_multi_{scorecard}.png")
         self.assertEqual(plots["scorecard_metrics"]["input"], names[0])
         self.assertEqual(plots["scorecard_metrics"]["kwargs"]["x"], "metric")
+        self.assertIn("temperature_2m", plots["scorecard_metrics"]["kwargs"]["title"])
         self.assertNotIn("scorecard_bias_temperature_2m", plots)
+
+    def test_statsmaps_reference_gridded_statistics(self):
+        base = deepcopy(self.experiment_base)
+        base["task_list"] = ["mdt_analysis"]
+        self.generate(base)
+        output = yaml.safe_load((self.directory / "config_mdt_analysis.yaml").read_text())
+        plots = output["plots"]
+        for variable in ("temperature_2m", "u_wind_10m"):
+            with self.subTest(variable=variable):
+                stats_name = f"pair_era5_grid_stats_{variable}"
+                plot = plots[f"rmse_map_{variable}"]
+                self.assertEqual(plot["input"], stats_name)
+                self.assertEqual(output["statistics"][stats_name]["kwargs"]["dim"], ["time"])
+                self.assertEqual(plot["kwargs"]["value"], "rmse")
+                self.assertIn(variable, plot["kwargs"]["title"])
+                self.assertEqual(plot["kwargs"]["savename"], f"era5_grid_rmse_map_{variable}_{{region}}.png")
+        self.assertIn("ERA5", plots["pair_era5_grid_bias_maps"]["kwargs"]["title"])
+
+    def test_statsmap_rejects_unselected_statistics(self):
+        base = deepcopy(self.experiment_base)
+        base["task_list"] = ["mdt_analysis"]
+        base["tasks"]["mdt_analysis"]["groups"]["plots"]["pair_era5_grid"]["rmse_map"].append("pressure")
+        with self.assertRaisesRegex(ValueError, "rmse_map.*pressure.*statistics"):
+            self.generate(base)
+
+    def test_statsmaps_support_repeated_plot_types_and_single_variables(self):
+        base = deepcopy(self.experiment_base)
+        base["task_list"] = ["mdt_analysis"]
+        task = base["tasks"]["mdt_analysis"]
+        first, second = "pair_era5_grid", "pair_met_multi"
+        task["groups"] = {
+            "pairing": [first, second],
+            "statistics": {first: ["temperature_2m"], second: ["temperature_2m", "dewpoint"]},
+            "plots": {
+                first: {"rmse_map": ["temperature_2m"]},
+                second: {"rmse_map": ["dewpoint", "temperature_2m"]},
+            },
+        }
+        task["variable_lookups"]["statistics"] = {
+            name: task["variable_lookups"]["statistics"][name] for name in (first, second)
+        }
+        task["variable_lookups"]["plots"] = {
+            first: {"observation": "era5", "model": "gcafs_gefs"},
+            second: {
+                "observation": "ghcnh", "model": "gcafs_gefs",
+                "variable_kwargs": {"rmse_map": {"dewpoint": {"cmap": "plasma"}}},
+            },
+        }
+        self.generate(base)
+        plots = yaml.safe_load((self.directory / "config_mdt_analysis.yaml").read_text())["plots"]
+        self.assertEqual(plots[f"{first}_rmse_map"]["input"], f"{first}_stats_temperature_2m")
+        for variable in ("temperature_2m", "dewpoint"):
+            self.assertEqual(
+                plots[f"{second}_rmse_map_{variable}"]["input"], f"{second}_stats_{variable}"
+            )
+        self.assertEqual(plots[f"{second}_rmse_map_dewpoint"]["kwargs"]["cmap"], "plasma")
 
     def test_scorecard_rejects_unselected_statistics(self):
         base = deepcopy(self.experiment_base)

@@ -206,6 +206,24 @@ and that input's observation and model. They produce entries such as
 list in `config_mdt_var.yaml`. A non-null metrics list in the statistics entry
 is preserved.
 
+For gridded statistics, set `kwargs` on an input's statistics lookup to apply
+options to all its selected variables. For example, reducing only over time
+preserves spatial dimensions:
+
+```yaml
+variable_lookups:
+  statistics:
+    pair_era5_grid:
+      observation: era5
+      model: gcafs
+      kwargs: {dim: ["time"]}
+      variable_kwargs:
+        u_wind_10m: {dim: ["time", "level"]}
+```
+
+`variable_kwargs` applies to selected variables only and takes precedence over
+the input's `kwargs`.
+
 Scorecard plots selected under an input use the listed statistics variables
 rather than the pairing directly. Each variable must also be selected under
 `statistics` for that same input. Setup creates one scorecard with the
@@ -227,7 +245,14 @@ groups:
 
 Scorecards do not need plot variable lookups, although per-plot `kwargs`
 overrides remain available. Per-variable plot overrides do not apply to a
-scorecard.
+scorecard. A scorecard with one selected variable can use `{{ variable }}` in
+its title.
+
+Plots of type `statsmap` likewise use statistics for the same input and
+selected variables, but generate one map per variable. Select each variable
+under `statistics` as well, and use a `dim` reduction that preserves the
+spatial dimensions. The plot lookup for that input supplies its observation
+and model names, just as for other per-variable plots.
 
 For multiple inputs, select variables and supply observation/model names for
 each input:
@@ -265,7 +290,10 @@ remains supported; do not mix the two statistics formats in one task.
 Plots use shared definitions such as `spatial` and `scatter`. Their titles can
 include `{{ variable }}`, the selected variable key. The `kwargs` under an
 input's plot lookup are keyed by plot type and apply to all variables selected
-for that type. For per-variable overrides, the earlier lookup-list format is
+for that type. For example, set `timeseries_bias: {freq: "3h"}` or
+`timeseries_rmse: {freq: "3h"}` under that input's `kwargs` to override the
+default `1D` frequency; select the corresponding plot under `groups.plots`
+first. For per-variable overrides, the earlier lookup-list format is
 also supported; do not mix the two plot selection formats in one task:
 
 ```yaml

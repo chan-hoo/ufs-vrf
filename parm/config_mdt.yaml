@@ -42,7 +42,7 @@ data:
     kwargs:
       files:
         - '{{ COMINgcafs }}/gcafs.{{ yyyymmdd }}/{{ hh }}/model/atmos/master/gcafs.t{{ hh }}z.sflux.f{{ lead_time }}.grib2'
-#        - '{{ COMINgcafs }}/gcafs.{{ yyyymmdd }}/{{ hh }}/products/atmos/grib2/1p00/gcafs.t{{ hh }}z.flux.1p00.f0[012]*.grib2'
+#        - '{{ COMINgcafs }}/gcafs.{{ yyyymmdd }}/{{ hh }}/products/atmos/grib2/1p00/gcafs.t{{ hh }}z.flux.1p00.f{{ lead_time }}.grib2'
       filters:
         shortName: ["TMP", "DPT", "UGRD", "VGRD", "PRES", "RH"]
         typeOfFirstFixedSurface: [103, 105, 1]
@@ -53,8 +53,8 @@ data:
       backend: "icechunk"
       icechunk_url: "./zarr_stores/gcafs_met_icechunk"
       max_scan_attempts: 5
-      network_timeout: 300.0
-      max_concurrent_requests: 4
+      network_timeout: 900.0
+      max_concurrent_requests: 8
 
   gcafs_pm25:
     type: "gefs"
@@ -509,7 +509,7 @@ plots:
       mod_var: null
       thresholds: [283.15, 293.15, 303.15]
       label: "level"
-      title: 'Warm-event performance'
+      title: 'Warm-event performance: {{ variable }}'
       savename: '{{ pair_name }}_{{ group_key }}{{ variable_suffix }}_{region}.png'
   radar:
     input: null
@@ -532,6 +532,16 @@ plots:
       cmap: "coolwarm"
       title: '{{ app.forecast_type | upper }} vs {{ app.truth_obs_model | upper }} error by region'
       savename: '{{ pair_name }}_{{ group_key }}{{ variable_suffix }}.png'
+  rmse_map:
+    input: null
+    type: "statsmap"
+    kwargs:
+      value: "rmse"
+      cmap: "YlOrRd"
+      cbar_kwargs:
+        label: "RMSE"
+      title: '{{ app.forecast_type | upper }}: {{ variable }}: RMSE'
+      savename: '{{ pair_name }}_{{ group_key }}{{ variable_suffix }}_{region}.png'
   scatter:
     input: null
     type: scatter
@@ -539,7 +549,7 @@ plots:
       savename: '{{ pair_name }}_{{ group_key }}{{ variable_suffix }}.png'
       var1: null
       var2: null
-      title: '{{ app.forecast_type | upper }} vs {{ app.truth_obs_model | upper }} {{ variable | upper }}'
+      title: '{{ app.forecast_type | upper }} vs {{ app.truth_obs_model | upper }} {{ variable }}'
       alpha: 0.7
   scorecard_bias:
     input: null
@@ -566,8 +576,8 @@ plots:
       x: "metric"
       y: "region"
       cmap: "YlOrRd"
-      title: '{{ app.forecast_type | upper }}: 2 m temperature, region x metric'
-      savename: '{{ pair_name }}_{{ group_key }}.png'
+      title: '{{ app.forecast_type | upper }}: {{ variable }}, region x metric'
+      savename: '{{ pair_name }}_{{ group_key }}{{ variable_suffix }}.png'
   scorecard_rmse:
     input: null
     type: "scorecard"
@@ -590,7 +600,7 @@ plots:
     type: spatial_bias_scatter
     kwargs:
       savename: '{{ pair_name }}_{{ group_key }}{{ variable_suffix }}.png'
-      title: '{{ app.forecast_type | upper }} vs {{ app.truth_obs_model | upper }} Bias {{ variable | upper }}'
+      title: '{{ app.forecast_type | upper }} vs {{ app.truth_obs_model | upper }} Bias {{ variable }}'
       resolution: "10m" # Choose "10m", "50m", or "110m".
       states:  # Set to false to hide state and province borders.
         edgecolor: gray
@@ -627,19 +637,19 @@ plots:
     type: timeseriesstat
     kwargs:
       savename: '{{ pair_name }}_{{ group_key }}{{ variable_suffix }}.png'
-      title: '{{ app.forecast_type | upper }} vs {{ app.truth_obs_model | upper }} Bias {{ variable | upper }}'
+      title: '{{ app.forecast_type | upper }} vs {{ app.truth_obs_model | upper }} Bias {{ variable }}'
       var1: null
       var2: null
-      freq: 3h
+      freq: "1D"
   timeseries_rmse:
     input: null
     type: timeseriesstat
     kwargs:
       savename: '{{ pair_name }}_{{ group_key }}{{ variable_suffix }}.png'
-      title: '{{ app.forecast_type | upper }} vs {{ app.truth_obs_model | upper }} RMSE {{ variable | upper }}'
+      title: '{{ app.forecast_type | upper }} vs {{ app.truth_obs_model | upper }} RMSE {{ variable }}'
       var1: null
       var2: null
-      freq: 3h
+      freq: "1D"
       stat: rmse
       markersize: 1
   vertical_profile:
