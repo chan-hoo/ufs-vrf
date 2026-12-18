@@ -2039,6 +2039,14 @@ class MDTSetupTests(unittest.TestCase):
                 self.assertEqual(plot["kwargs"]["savename"], f"era5_grid_rmse_map_{variable}_{{region}}.png")
         self.assertIn("ERA5", plots["bias_maps_era5_grid"]["kwargs"]["title"])
 
+    def test_selected_verification_plots_keep_explicit_types(self):
+        base = deepcopy(self.experiment_base)
+        base["task_list"] = ["mdt_analysis"]
+        self.generate(base)
+        plots = yaml.safe_load((self.directory / "config_mdt_analysis.yaml").read_text())["plots"]
+        self.assertEqual(plots["perf_warm_met_multi"]["type"], "performance")
+        self.assertEqual(plots["taylor_met_multi"]["type"], "taylor")
+
     def test_bias_map_mask_and_radar_metrics_follow_variable(self):
         base = deepcopy(self.experiment_base)
         base["task_list"] = ["mdt_analysis"]

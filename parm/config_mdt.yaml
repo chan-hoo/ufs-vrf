@@ -123,14 +123,6 @@ data:
       filters:
         typeOfFirstFixedSurface: 10 # Entire atmosphere aerosol variables
         shortName: "totAOD550"
-    zarr_store:
-      enabled: true
-      backend: "icechunk"
-      # Local Icechunk destination for virtual references.
-      icechunk_url: "./zarr_stores/gefs_aerosol_icechunk"
-      max_scan_attempts: 5
-      network_timeout: 300.0
-      max_concurrent_requests: 4
 
   # GEFS-Aerosol (REMOTE). Emits tot_pm25_param193 — the same name GCAFS uses,
   # so the PM2.5 comparison needs no renaming either.
@@ -145,13 +137,6 @@ data:
       # Surface PM2.5; GRIB short names differ from the .idx labels.
       filters:
         typeOfFirstFixedSurface: 1
-    zarr_store:
-      enabled: true
-      backend: "icechunk"
-      icechunk_url: "./zarr_stores/gefs_aer_icechunk"
-      max_scan_attempts: 5
-      network_timeout: 600.0
-      max_concurrent_requests: 4
 
   gefs_ctrl:
     type: "gefs"
@@ -164,13 +149,6 @@ data:
       filters:
         shortName: ["TMP", "DPT", "UGRD", "VGRD", "PRES", "RH"]
         typeOfFirstFixedSurface: [103, 105, 1]
-    zarr_store:
-      enabled: true
-      backend: "icechunk"
-      icechunk_url: "./zarr_stores/gefs_ctrl_icechunk"
-      max_scan_attempts: 5
-      network_timeout: 600.0
-      max_concurrent_requests: 4
 
   gfs_temp:
     type: "gfs"
@@ -203,14 +181,6 @@ data:
         TMP: "TMP_2maboveground"
       offset:
         TMP_2maboveground: -273.15 # Kelvin to Celsius
-    zarr_store:
-      enabled: true
-      backend: "icechunk"
-      # Required only when backend is "icechunk"; set to your own repo path.
-      icechunk_url: "./zarr_stores/gfs_t2m_icechunk"
-      max_scan_attempts: 5
-      network_timeout: 60.0
-      max_concurrent_requests: 16
 
   gfs_wind10m:
     type: "gfs"
@@ -223,13 +193,6 @@ data:
         valueOfFirstFixedSurface: 10
       isel:
         height_above_ground: 0
-    zarr_store:
-      enabled: true
-      backend: "icechunk"
-      icechunk_url: "./zarr_stores/gfs_wind_icechunk"
-      max_scan_attempts: 5
-      network_timeout: 60.0
-      max_concurrent_requests: 16
 
   aeronet_obs:
     type: "aeronet"
@@ -505,6 +468,7 @@ plots:
       mod_col: null
   perf_warm:
     input: null
+    type: performance
     regions: ["WNA", "MED"]
     kwargs:
       obs_var: null
@@ -615,6 +579,7 @@ plots:
         label: 'Bias (Model - Obs)'
   taylor:
     input: null
+    type: taylor
     regions: ["WNA", "MED"]
     kwargs:
       var1: null
