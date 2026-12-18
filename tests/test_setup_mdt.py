@@ -385,6 +385,18 @@ class MDTSetupTests(unittest.TestCase):
                         output["data"]["gcafs_met"]["kwargs"]["files"], expected,
                     )
 
+    def test_gefs_aerosol_uses_surface_level_in_generated_configs(self):
+        base = deepcopy(self.experiment_base)
+        base["task_list"] = ["mdt_prep", "mdt_analysis"]
+        self.generate(base)
+        for task in base["task_list"]:
+            with self.subTest(task=task):
+                output = yaml.safe_load((self.directory / f"config_{task}.yaml").read_text())
+                self.assertEqual(
+                    output["data"]["gefs_aer"]["kwargs"]["filters"],
+                    {"typeOfFirstFixedSurface": 1},
+                )
+
     def test_mdt_dates_follow_cycles(self):
         names = [
             "gefs_aer", "gefs_ctrl", "gfs_temp", "gfs_t2m", "gfs_wind10m",

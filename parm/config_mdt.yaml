@@ -142,7 +142,9 @@ data:
       dates: []  # Filled by setup.py.
       lead_time: [0, 6]
       source: aws
-      # No `filters` — see the NOTE at the top of this file.
+      # Surface PM2.5; GRIB short names differ from the .idx labels.
+      filters:
+        typeOfFirstFixedSurface: 1
     zarr_store:
       enabled: true
       backend: "icechunk"
