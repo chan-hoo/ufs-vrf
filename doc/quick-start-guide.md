@@ -278,8 +278,10 @@ variable_lookups:
     pair_gcafs_aeronet: {observation: aeronet, model: gcafs}
 ```
 
-When an entry is selected for multiple inputs, generated entry names are
-prefixed with the input name to keep them distinct. Filenames still use the
+Input-assigned plot entries are named `<plot>_<input>`, omitting an initial
+`pair_` from the input. Multiple variables add `_<variable>` to that name.
+Plots selected directly without an input assignment retain their selected names.
+Other repeated entries are prefixed with the input name. Filenames still use the
 input, shared entry name, and lookup variable, such as
 `gefs_aeronet_stats_aod_550.md`. Select only variables available for the
 corresponding observation and model in `config_mdt_var.yaml`. Flat lookups
@@ -307,8 +309,9 @@ variable_lookups:
         kwargs: {vmin: -1, vmax: 1}
 ```
 
-Setup names these plots `spatial_temperature_2m` and `spatial_wind_10m`, so
-their output filenames differ. A single mapping keeps the name `spatial`.
+For an assignment to `pair_gcafs_ghcnh`, setup names these plots
+`spatial_gcafs_ghcnh_temperature_2m` and `spatial_gcafs_ghcnh_wind_10m`.
+A single mapping instead produces `spatial_gcafs_ghcnh`.
 The shared statistics and plot filenames use
 `{{ pair_name }}_{{ group_key }}{{ variable_suffix }}` with `.md` or `.png`;
 `variable_suffix` adds the lookup variable when it is not already part of an

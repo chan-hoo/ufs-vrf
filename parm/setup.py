@@ -459,6 +459,18 @@ def normalize_mdt_input_lookups(
                     f"Task '{task_name}': {section} entry {name!r} is assigned to multiple inputs; "
                     "use input-nested variable_lookups."
                 )
+        if section == "plots" and assignments:
+            flattened = {}
+            for name, lookup in entries.items():
+                output_name = next(
+                    (output for (_, selected), output in assignments.items() if selected == name), name
+                )
+                if output_name in flattened:
+                    raise ValueError(
+                        f"Task '{task_name}': duplicate {section} lookup for {output_name!r}."
+                    )
+                flattened[output_name] = lookup
+            lookups[section] = flattened
         return
 
     flattened = {}
@@ -2080,7 +2092,10 @@ class ConfigGenerator:
                         }
                         task_config[section] = {}
                         for input_name, name in assignments:
-                            output_name = f"{input_name}_{name}" if name in repeated else name
+                            if section == "plots":
+                                output_name = f"{name}_{input_name.removeprefix('pair_')}"
+                            else:
+                                output_name = f"{input_name}_{name}" if name in repeated else name
                             if output_name in task_config[section] or (
                                 output_name != name and output_name in names
                             ):
