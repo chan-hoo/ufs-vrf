@@ -1,7 +1,8 @@
 # NOTE: setup.py fills null start_date/end_date fields and null or empty dates
 # lists from common/cycles in config_base.yaml; explicit values are preserved.
-# File paths using {{ yyyymmdd }} expand into cycle-date globs. The cycle step
-# is in days; 0 means 1.
+# File paths using {{ yyyymmdd }} expand into cycle-date globs; {{ lead_time }}
+# expands into three-digit hours from kwargs.sel.lead_time. The cycle step is
+# in days; 0 means 1.
 
 data:
   gcafs_aod:
@@ -22,7 +23,7 @@ data:
     type: "gefs"
     kwargs:
       files:
-        - '{{ COMINgcafs }}/gcafs.{{ yyyymmdd }}/{{ hh }}/model/atmos/master/gcafs.t{{ hh }}z.master.f00[06].grib2'
+        - '{{ COMINgcafs }}/gcafs.{{ yyyymmdd }}/{{ hh }}/model/atmos/master/gcafs.t{{ hh }}z.master.f{{ lead_time }}.grib2'
       filters:
         shortName: ["tot_pm25_param193"]
         typeOfFirstFixedSurface: 1
@@ -40,7 +41,8 @@ data:
     type: "gefs"
     kwargs:
       files:
-        - '{{ COMINgcafs }}/gcafs.{{ yyyymmdd }}/{{ hh }}/products/atmos/grib2/1p00/gcafs.t{{ hh }}z.flux.1p00.f0[012]*.grib2'
+        - '{{ COMINgcafs }}/gcafs.{{ yyyymmdd }}/{{ hh }}/model/atmos/master/gcafs.t{{ hh }}z.sflux.f{{ lead_time }}.grib2'
+#        - '{{ COMINgcafs }}/gcafs.{{ yyyymmdd }}/{{ hh }}/products/atmos/grib2/1p00/gcafs.t{{ hh }}z.flux.1p00.f0[012]*.grib2'
       filters:
         shortName: ["TMP", "DPT", "UGRD", "VGRD", "PRES", "RH"]
         typeOfFirstFixedSurface: [103, 105, 1]
@@ -57,7 +59,7 @@ data:
   gcafs_pm25:
     type: "gefs"
     kwargs:
-      files: '{{ COMINgcafs }}/gcafs.{{ yyyymmdd }}/{{ hh }}/model/atmos/master/gcafs.t{{ hh }}z.master.f*.grib2'
+      files: '{{ COMINgcafs }}/gcafs.{{ yyyymmdd }}/{{ hh }}/model/atmos/master/gcafs.t{{ hh }}z.master.f{{ lead_time }}.grib2'
       filters:
         typeOfFirstFixedSurface: 1
         shortName: "tot_pm25_param193"
@@ -76,7 +78,7 @@ data:
     type: "gefs"
     kwargs:
       files:
-        - '{{ COMINgcafs }}/gcafs.{{ yyyymmdd }}/{{ hh }}/model/atmos/master/gcafs.t{{ hh }}z.sflux.f0[012]*.grib2'
+        - '{{ COMINgcafs }}/gcafs.{{ yyyymmdd }}/{{ hh }}/model/atmos/master/gcafs.t{{ hh }}z.sflux.f{{ lead_time }}.grib2'
       filters:
         shortName: ["DSWRF", "DLWRF"]
         typeOfFirstFixedSurface: 1
@@ -94,7 +96,7 @@ data:
     type: "gefs"
     kwargs:
       files:
-        - '{{ COMINgcafs }}/gcafs.{{ yyyymmdd }}/{{ hh }}/model/atmos/master/gcafs.t{{ hh }}z.sflux.f0[012]*.grib2'
+        - '{{ COMINgcafs }}/gcafs.{{ yyyymmdd }}/{{ hh }}/model/atmos/master/gcafs.t{{ hh }}z.sflux.f{{ lead_time }}.grib2'
       filters:
         # Replace with the model skin/surface temperature field when present
         # (e.g. TMP at typeOfFirstFixedSurface=1, or SKT). Not in current output.
@@ -564,7 +566,7 @@ plots:
       x: "metric"
       y: "region"
       cmap: "YlOrRd"
-      title: '{{ app.forecast_type | upper }} vs {{ app.truth_obs_model | upper }}: 2 m temperature, region x metric'
+      title: '{{ app.forecast_type | upper }}: 2 m temperature, region x metric'
       savename: '{{ pair_name }}_{{ group_key }}.png'
   scorecard_rmse:
     input: null

@@ -318,6 +318,11 @@ relevant paths in `nco_vars`, or use `null` for a remote input, which omits
 that export.
 For MDT tasks containing a `data` section, `{{ hh }}` is the two-digit hour
 from `common.cycles.start`.
+In data `kwargs.files`, `{{ lead_time }}` expands to one three-digit filename
+per hour in that entry's `kwargs.sel.lead_time`. The selection must be a
+nonempty list of unique integer hours from 0 to 999. It can be combined with
+`{{ yyyymmdd }}`, which expands to cycle-date globs; other file patterns are
+preserved.
 Setup fills `dates` in data `options` or `kwargs` with the cycle-date list.
 For `kwargs.start_date` and `kwargs.end_date`, it uses the configured cycle
 start and stop dates. These fields require both cycle bounds.

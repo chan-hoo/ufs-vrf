@@ -200,6 +200,36 @@ def resolve_mdt_prep_pairing(
     )
 
 
+def expand_mdt_file_leads(files: Any, selection: Any, task_name: str, data_name: str) -> Any:
+    """Expand lead-time placeholders in MDT file patterns."""
+    placeholder = re.compile(r"{{\s*lead_time\s*}}")
+    patterns = [files] if isinstance(files, str) else files
+    if not isinstance(patterns, list) or not any(
+        isinstance(pattern, str) and placeholder.search(pattern)
+        for pattern in patterns
+    ):
+        return files
+
+    leads = selection.get("lead_time") if isinstance(selection, dict) else None
+    if (
+        not isinstance(leads, list)
+        or not leads
+        or not all(type(lead) is int and 0 <= lead <= 999 for lead in leads)
+        or len(set(leads)) != len(leads)
+    ):
+        raise ValueError(
+            f"Task '{task_name}': data entry {data_name!r} requires a nonempty "
+            "sel.lead_time list of unique integer hours from 0 to 999 for file expansion."
+        )
+    expanded = []
+    for pattern in patterns:
+        if isinstance(pattern, str) and placeholder.search(pattern):
+            expanded.extend(placeholder.sub(f"{lead:03d}", pattern) for lead in leads)
+        else:
+            expanded.append(pattern)
+    return expanded
+
+
 def expand_mdt_file_dates(files: Any, cycles: dict) -> Any:
     """Expand cycle-date placeholders in MDT file patterns."""
     placeholder = re.compile(r"{{\s*yyyymmdd\s*}}")
@@ -2050,11 +2080,14 @@ class ConfigGenerator:
                     start_date_str = cycles.get("start")
                     populate_mdt_date_fields(task_config, cycles)
 
-                    for item in task_config["data"].values():
+                    for data_name, item in task_config["data"].items():
                         if isinstance(item, dict) and isinstance(item.get("kwargs"), dict):
                             kwargs = item["kwargs"]
                             if "files" in kwargs:
-                                kwargs["files"] = expand_mdt_file_dates(kwargs["files"], cycles)
+                                files = expand_mdt_file_leads(
+                                    kwargs["files"], kwargs.get("sel"), task_name, data_name,
+                                )
+                                kwargs["files"] = expand_mdt_file_dates(files, cycles)
                     
                     if start_date_str:
                         # Parse to datetime and format as YYYY-MM-DD

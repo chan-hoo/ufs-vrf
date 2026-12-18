@@ -356,17 +356,18 @@ class MDTSetupTests(unittest.TestCase):
                     "{{ HOMEufsvrf }}/forecast data/{{ app.platform }}"
                 )
                 self.generate(base)
-                expected = (
+                expected = [
                     f"{ROOT}/forecast data/{base['app']['platform']}"
-                    f"/gcafs.2026050[1-7]/{hour}/products/atmos/grib2/1p00"
-                    f"/gcafs.t{hour}z.flux.1p00.f0[012]*.grib2"
-                )
+                    f"/gcafs.2026050[1-7]/{hour}/model/atmos/master"
+                    f"/gcafs.t{hour}z.sflux.f{lead:03d}.grib2"
+                    for lead in self.mdt["data"]["gcafs_met"]["kwargs"]["sel"]["lead_time"]
+                ]
                 for task in base["task_list"]:
                     output = yaml.safe_load(
                         (self.directory / f"config_{task}.yaml").read_text()
                     )
                     self.assertEqual(
-                        output["data"]["gcafs_met"]["kwargs"]["files"], [expected],
+                        output["data"]["gcafs_met"]["kwargs"]["files"], expected,
                     )
 
     def test_mdt_dates_follow_cycles(self):
@@ -547,8 +548,9 @@ class MDTSetupTests(unittest.TestCase):
                         files,
                         [
                             f"{ROOT}/fix/data_{base['app']['platform']}/ctest/gcafs/forecast"
-                            f"/gcafs.{pattern}/12/products/atmos/grib2/1p00"
-                            f"/gcafs.t12z.flux.1p00.f0[012]*.grib2"
+                            f"/gcafs.{pattern}/12/model/atmos/master"
+                            f"/gcafs.t12z.sflux.f{lead:03d}.grib2"
+                            for lead in self.mdt["data"]["gcafs_met"]["kwargs"]["sel"]["lead_time"]
                             for pattern in patterns
                         ],
                     )
@@ -589,6 +591,37 @@ class MDTSetupTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "common.cycles.stop"):
             self.generate(base, script_dir=self.directory)
 
+    def test_mdt_file_leads_follow_selected_lead_times(self):
+        mdt = deepcopy(self.mdt)
+        kwargs = mdt["data"]["gcafs_met"]["kwargs"]
+        kwargs["files"] = [
+            "static/*.grib2",
+            "archive/{{ yyyymmdd }}/f{{ lead_time }}/copy.f{{lead_time}}.grib2",
+        ]
+        kwargs["sel"]["lead_time"] = [3, 15, 120]
+        (self.directory / "config_mdt.yaml").write_text(yaml.safe_dump(mdt))
+        base = deepcopy(self.base)
+        base["task_list"] = ["mdt_prep"]
+        base["tasks"]["mdt_prep"]["groups"] = {"data": ["gcafs_met"]}
+        base["common"]["cycles"] = {
+            "start": "2026-05-01T12:00:00", "stop": "2026-05-03T12:00:00", "step": 1,
+        }
+        self.generate(base, script_dir=self.directory)
+        output = yaml.safe_load((self.directory / "config_mdt_prep.yaml").read_text())
+        self.assertEqual(output["data"]["gcafs_met"]["kwargs"]["files"], [
+            "static/*.grib2",
+            "archive/2026050[1-3]/f003/copy.f003.grib2",
+            "archive/2026050[1-3]/f015/copy.f015.grib2",
+            "archive/2026050[1-3]/f120/copy.f120.grib2",
+        ])
+
+        for leads in (None, [], [True], [-1], [1.5], [1000], [3, 3]):
+            with self.subTest(leads=leads):
+                kwargs["sel"]["lead_time"] = leads
+                (self.directory / "config_mdt.yaml").write_text(yaml.safe_dump(mdt))
+                with self.assertRaisesRegex(ValueError, r"gcafs_met.*sel\.lead_time"):
+                    self.generate(base, script_dir=self.directory)
+
     def test_all_gcafs_file_paths_follow_cycle_dates_and_hour(self):
         base = deepcopy(self.base)
         base["task_list"] = ["mdt_prep"]
@@ -606,11 +639,26 @@ class MDTSetupTests(unittest.TestCase):
         root = f"{ROOT}/forecast data"
         suffixes = {
             "gcafs_aod": ("gefs", ["chem/pgrb2ap25/*.grib2"]),
-            "gcafs_aer": ("gcafs", ["model/atmos/master/gcafs.t06z.master.f00[06].grib2"]),
-            "gcafs_met": ("gcafs", ["products/atmos/grib2/1p00/gcafs.t06z.flux.1p00.f0[012]*.grib2"]),
-            "gcafs_pm25": ("gcafs", ["model/atmos/master/gcafs.t06z.master.f*.grib2"]),
-            "gcafs_sflux": ("gcafs", ["model/atmos/master/gcafs.t06z.sflux.f0[012]*.grib2"]),
-            "gcafs_sst": ("gcafs", ["model/atmos/master/gcafs.t06z.sflux.f0[012]*.grib2"]),
+            "gcafs_aer": ("gcafs", [
+                f"model/atmos/master/gcafs.t06z.master.f{lead:03d}.grib2"
+                for lead in self.mdt["data"]["gcafs_aer"]["kwargs"]["sel"]["lead_time"]
+            ]),
+            "gcafs_met": ("gcafs", [
+                f"model/atmos/master/gcafs.t06z.sflux.f{lead:03d}.grib2"
+                for lead in self.mdt["data"]["gcafs_met"]["kwargs"]["sel"]["lead_time"]
+            ]),
+            "gcafs_pm25": ("gcafs", [
+                f"model/atmos/master/gcafs.t06z.master.f{lead:03d}.grib2"
+                for lead in self.mdt["data"]["gcafs_pm25"]["kwargs"]["sel"]["lead_time"]
+            ]),
+            "gcafs_sflux": ("gcafs", [
+                f"model/atmos/master/gcafs.t06z.sflux.f{lead:03d}.grib2"
+                for lead in self.mdt["data"]["gcafs_sflux"]["kwargs"]["sel"]["lead_time"]
+            ]),
+            "gcafs_sst": ("gcafs", [
+                f"model/atmos/master/gcafs.t06z.sflux.f{lead:03d}.grib2"
+                for lead in self.mdt["data"]["gcafs_sst"]["kwargs"]["sel"]["lead_time"]
+            ]),
         }
         for name, (directory, patterns) in suffixes.items():
             with self.subTest(name=name):
