@@ -137,8 +137,8 @@ to lists of entry names. Setup writes the selected entries, retaining their
 sections, to `configs/config_<task>.yaml`. Other tasks continue to use a list
 of base configuration groups.
 
-The default MDT prep summary is named `prep_summary_<observation>.json`, using
-the lowercase `app.truth_obs_model` from `config_base.yaml`.
+The default MDT prep summary is named `prep_summary_<experiment>.json`, using
+the lowercase `app.exp_case_name` from `config_base.yaml`.
 
 For MDT `statistics` and `plots`, select entries by input to set their
 `input` in the generated configuration. Inputs must be selected in `pairing`,

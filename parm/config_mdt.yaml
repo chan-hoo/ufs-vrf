@@ -335,7 +335,7 @@ data:
 
 prep:
   store_dir: ./zarr_stores
-  summary_file: "prep_summary_{{ app.truth_obs_model | lower }}.json"
+  summary_file: "prep_summary_{{ app.exp_case_name | lower }}.json"
   memory_limit: "24GB"
   workers: 1
   threads_per_worker: 4

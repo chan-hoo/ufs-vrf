@@ -504,9 +504,10 @@ class MDTSetupTests(unittest.TestCase):
                 )
                 self.assertEqual(output["prep"]["summary_file"], expected)
 
-    def test_prep_summary_uses_truth_obs_model_without_pairing(self):
+    def test_prep_summary_uses_exp_case_name_without_pairing(self):
         base = deepcopy(self.base)
         base["app"]["truth_obs_model"] = "OpenAQ"
+        base["app"]["exp_case_name"] = "Experiment_One"
         base["task_list"] = ["mdt_prep", "mdt_analysis"]
         for task in base["task_list"]:
             base["tasks"][task]["groups"] = {
@@ -519,7 +520,7 @@ class MDTSetupTests(unittest.TestCase):
             output = yaml.safe_load(
                 (self.directory / f"config_{task}.yaml").read_text()
             )
-            self.assertEqual(output["prep"]["summary_file"], "prep_summary_openaq.json")
+            self.assertEqual(output["prep"]["summary_file"], "prep_summary_experiment_one.json")
 
     def test_mdt_file_patterns_follow_cycles(self):
         cases = (
@@ -2225,7 +2226,7 @@ class MDTSetupTests(unittest.TestCase):
         self.assertEqual(set(output["data"]), {"gcafs_met", "ghcnh_obs"})
         self.assertEqual(output["prep"], {
             "store_dir": "./zarr_stores",
-            "summary_file": "prep_summary_prepbufr.json",
+            "summary_file": f"prep_summary_{base['app']['exp_case_name'].lower()}.json",
         })
         self.assertEqual(
             output["data"]["gcafs_met"]["kwargs"]["filters"],
