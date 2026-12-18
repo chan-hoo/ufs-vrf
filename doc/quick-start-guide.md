@@ -200,10 +200,34 @@ lookup when changing an entry to use another pairing, and define the names in
 require both wind speed and direction.
 
 Statistics variables selected under each input use the shared `stats` entry
-and that input's observation and model. Multiple variables produce entries
-such as `stats_temperature_2m` and `stats_dewpoint`, with metrics from each
-variable's `metrics` list in `config_mdt_var.yaml`. A non-null metrics list
-in the statistics entry is preserved.
+and that input's observation and model. They produce entries such as
+`pair_gcafs_ghcnh_stats_temperature_2m` and
+`pair_gcafs_ghcnh_stats_dewpoint`, with metrics from each variable's `metrics`
+list in `config_mdt_var.yaml`. A non-null metrics list in the statistics entry
+is preserved.
+
+Scorecard plots selected under an input use the listed statistics variables
+rather than the pairing directly. Each variable must also be selected under
+`statistics` for that same input. Setup creates one scorecard with the
+generated statistics names as its `input` (a scalar for one variable, a list
+for multiple variables), preserving the selected order. Scorecard label keys
+in `config_mdt.yaml` may use variable names; setup replaces them with the
+corresponding generated statistics names. For example:
+
+```yaml
+groups:
+  pairing: [pair_gcafs_ghcnh]
+  statistics:
+    pair_gcafs_ghcnh: [temperature_2m, dewpoint]
+  plots:
+    pair_gcafs_ghcnh:
+      scorecard_rmse: [temperature_2m, dewpoint]
+      scorecard_metrics: [temperature_2m]
+```
+
+Scorecards do not need plot variable lookups, although per-plot `kwargs`
+overrides remain available. Per-variable plot overrides do not apply to a
+scorecard.
 
 For multiple inputs, select variables and supply observation/model names for
 each input:

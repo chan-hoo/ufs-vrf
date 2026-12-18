@@ -31,7 +31,7 @@ data:
     zarr_store:
       enabled: true
       backend: "icechunk"
-      icechunk_url: "./zarr_stores/gcafs_verify_aer_short_icechunk"
+      icechunk_url: "./zarr_stores/gcafs_aer_icechunk"
       max_scan_attempts: 5
       network_timeout: 900.0
       max_concurrent_requests: 8
@@ -45,11 +45,11 @@ data:
         shortName: ["TMP", "DPT", "UGRD", "VGRD", "PRES", "RH"]
         typeOfFirstFixedSurface: [103, 105, 1]
       sel:
-        lead_time: [0, 3, 6, 9, 12, 15, 18, 21]
+        lead_time: [0, 6, 12, 18]
     zarr_store:
       enabled: true
       backend: "icechunk"
-      icechunk_url: "./zarr_stores/gcafs_met_may_icechunk"
+      icechunk_url: "./zarr_stores/gcafs_met_icechunk"
       max_scan_attempts: 5
       network_timeout: 300.0
       max_concurrent_requests: 4
@@ -85,7 +85,7 @@ data:
     zarr_store:
       enabled: true
       backend: "icechunk"
-      icechunk_url: "./zarr_stores/gcafs_sflux_may_icechunk"
+      icechunk_url: "./zarr_stores/gcafs_sflux_icechunk"
       max_scan_attempts: 5
       network_timeout: 300.0
       max_concurrent_requests: 4
@@ -105,7 +105,7 @@ data:
     zarr_store:
       enabled: true
       backend: "icechunk"
-      icechunk_url: "./zarr_stores/gcafs_sst_may_icechunk"
+      icechunk_url: "./zarr_stores/gcafs_sst_icechunk"
       max_scan_attempts: 5
       network_timeout: 300.0
       max_concurrent_requests: 4
@@ -144,7 +144,7 @@ data:
     zarr_store:
       enabled: true
       backend: "icechunk"
-      icechunk_url: "./zarr_stores/gefs_aer_verify_short_icechunk"
+      icechunk_url: "./zarr_stores/gefs_aer_icechunk"
       max_scan_attempts: 5
       network_timeout: 600.0
       max_concurrent_requests: 4
@@ -163,7 +163,7 @@ data:
     zarr_store:
       enabled: true
       backend: "icechunk"
-      icechunk_url: "./zarr_stores/gefs_ctrl_verify_short_icechunk"
+      icechunk_url: "./zarr_stores/gefs_ctrl_icechunk"
       max_scan_attempts: 5
       network_timeout: 600.0
       max_concurrent_requests: 4
@@ -539,6 +539,50 @@ plots:
       var2: null
       title: '{{ app.forecast_type | upper }} vs {{ app.truth_obs_model | upper }} {{ variable | upper }}'
       alpha: 0.7
+  scorecard_bias:
+    input: null
+    type: "scorecard"
+    kwargs:
+      value: "mb"
+      x: "variable"
+      y: "region"
+      cmap: "RdBu_r"
+      center: 0.0
+      labels:
+        temperature_2m: "T2m (K)"
+        dewpoint: "Td2m (K)"
+        wind_10m: "WSPD (m/s)"
+        pressure: "Psta (Pa)"
+        humidity: "RH (%)"
+      title: '{{ app.forecast_type | upper }}: bias by AR6 region (model - obs)'
+      savename: '{{ pair_name }}_{{ group_key }}.png'
+  # Region x metric for temperature alone: separates bias from scatter.
+  scorecard_metrics:
+    input: null
+    type: "scorecard"
+    kwargs:
+      x: "metric"
+      y: "region"
+      cmap: "YlOrRd"
+      title: '{{ app.forecast_type | upper }} vs {{ app.truth_obs_model | upper }}: 2 m temperature, region x metric'
+      savename: '{{ pair_name }}_{{ group_key }}.png'
+  scorecard_rmse:
+    input: null
+    type: "scorecard"
+    kwargs:
+      value: "rmse"
+      x: "variable"
+      y: "region"
+      cmap: "YlOrRd"
+      lower_is_better: true
+      labels:
+        temperature_2m: "T2m (K)"
+        dewpoint: "Td2m (K)"
+        wind_10m: "WSPD (m/s)"
+        pressure: "Psta (Pa)"
+        humidity: "RH (%)"
+      title: '{{ app.forecast_type | upper }}: RMSE by AR6 region'
+      savename: '{{ pair_name }}_{{ group_key }}.png'
   spatial:
     input: null
     type: spatial_bias_scatter

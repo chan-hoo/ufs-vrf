@@ -1847,6 +1847,66 @@ class MDTSetupTests(unittest.TestCase):
         self.assertNotIn("lon_coord", plots["scatter"]["kwargs"])
         self.assertEqual(plots["scatter"]["kwargs"]["savename"], "gcafs_ghcnh_scatter_wind_10m.png")
 
+    def test_scorecards_reference_selected_statistics(self):
+        base = deepcopy(self.experiment_base)
+        base["task_list"] = ["mdt_analysis"]
+        self.generate(base)
+        output = yaml.safe_load((self.directory / "config_mdt_analysis.yaml").read_text())
+        plots = output["plots"]
+        variables = ["temperature_2m", "dewpoint", "wind_10m", "pressure", "humidity"]
+        names = [f"pair_met_multi_stats_{variable}" for variable in variables]
+        for scorecard in ("scorecard_bias", "scorecard_rmse"):
+            with self.subTest(scorecard=scorecard):
+                self.assertEqual(plots[scorecard]["input"], names)
+                self.assertTrue(all(name in output["statistics"] for name in names))
+                self.assertEqual(
+                    plots[scorecard]["kwargs"]["labels"],
+                    dict(zip(names, ["T2m (K)", "Td2m (K)", "WSPD (m/s)", "Psta (Pa)", "RH (%)"])),
+                )
+                self.assertEqual(plots[scorecard]["kwargs"]["savename"], f"met_multi_{scorecard}.png")
+        self.assertEqual(plots["scorecard_metrics"]["input"], names[0])
+        self.assertEqual(plots["scorecard_metrics"]["kwargs"]["x"], "metric")
+        self.assertNotIn("scorecard_bias_temperature_2m", plots)
+
+    def test_scorecard_rejects_unselected_statistics(self):
+        base = deepcopy(self.experiment_base)
+        base["task_list"] = ["mdt_analysis"]
+        task = base["tasks"]["mdt_analysis"]
+        task["groups"]["plots"]["pair_met_multi"]["scorecard_rmse"].append("pm25")
+        with self.assertRaisesRegex(ValueError, "scorecard_rmse.*pm25.*statistics"):
+            self.generate(base)
+
+    def test_scorecard_only_uses_statistics_for_each_pairing(self):
+        base = deepcopy(self.gcafs_base)
+        base["task_list"] = ["mdt_analysis"]
+        task = base["tasks"]["mdt_analysis"]
+        first, second = "pair_gcafs_ghcnh", "pair_met_multi"
+        task["groups"] = {
+            "pairing": [first, second],
+            "statistics": {first: ["temperature_2m"], second: ["temperature_2m", "dewpoint"]},
+            "plots": {
+                first: {"scorecard_rmse": ["temperature_2m"]},
+                second: {"scorecard_rmse": ["dewpoint", "temperature_2m"]},
+            },
+        }
+        task["variable_lookups"] = {
+            "statistics": {
+                first: {"observation": "ghcnh", "model": "gcafs"},
+                second: {"observation": "ghcnh", "model": "gcafs"},
+            },
+            "plots": {second: {"kwargs": {"scorecard_rmse": {"title": "Custom"}}}},
+        }
+        self.generate(base)
+        plots = yaml.safe_load((self.directory / "config_mdt_analysis.yaml").read_text())["plots"]
+        self.assertEqual(plots[f"{first}_scorecard_rmse"]["input"], f"{first}_stats_temperature_2m")
+        scorecard = plots[f"{second}_scorecard_rmse"]
+        self.assertEqual(scorecard["input"], [f"{second}_stats_dewpoint", f"{second}_stats_temperature_2m"])
+        self.assertEqual(scorecard["kwargs"]["title"], "Custom")
+        self.assertEqual(scorecard["kwargs"]["labels"], {
+            f"{second}_stats_dewpoint": "Td2m (K)",
+            f"{second}_stats_temperature_2m": "T2m (K)",
+        })
+
     def test_ridge_error_resolves_per_variable_fields_and_styles(self):
         base = deepcopy(self.gcafs_base)
         base["task_list"] = ["mdt_analysis"]

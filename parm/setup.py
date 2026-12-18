@@ -500,22 +500,36 @@ def expand_mdt_statistics_selections(
 
 def expand_mdt_plot_selections(
     selections: dict[str, dict[str, list[str]]], lookups: Any, task_name: str,
-) -> None:
+    scorecards: set[str],
+) -> dict[tuple[str, str], dict]:
     """Translate per-input, per-plot variable selections to plot lookups."""
-    if not isinstance(lookups, dict) or not isinstance(lookups.get("plots"), dict):
+    if not isinstance(lookups, dict):
+        raise ValueError(f"Task '{task_name}': variable_lookups must be a mapping.")
+    if "plots" in lookups and not isinstance(lookups["plots"], dict):
         raise ValueError(f"Task '{task_name}': plot variable selections require per-input variable_lookups.")
+    if "plots" not in lookups:
+        if any(plot not in scorecards for plots in selections.values() for plot in plots):
+            raise ValueError(f"Task '{task_name}': plot variable selections require per-input variable_lookups.")
+        lookups["plots"] = {}
     input_lookups = lookups["plots"]
     for input_name in input_lookups:
         if input_name not in selections:
             raise ValueError(f"Task '{task_name}': plots lookup input {input_name!r} is not selected.")
     expanded = {}
+    scorecard_overrides = {}
     for input_name, plots in selections.items():
-        roles = input_lookups.get(input_name)
+        roles = input_lookups.get(input_name, {})
         if (
             not isinstance(roles, dict)
-            or not {"observation", "model"} <= roles.keys()
+            or (
+                any(plot not in scorecards for plot in plots)
+                and not {"observation", "model"} <= roles.keys()
+            )
             or set(roles) - {"observation", "model", "kwargs", "variable_kwargs"}
-            or not all(isinstance(roles[key], str) and roles[key].strip() for key in ("observation", "model"))
+            or any(
+                key in roles and (not isinstance(roles[key], str) or not roles[key].strip())
+                for key in ("observation", "model")
+            )
         ):
             raise ValueError(
                 f"Task '{task_name}': plots input {input_name!r} requires "
@@ -535,6 +549,8 @@ def expand_mdt_plot_selections(
         for plot, variables in variable_overrides.items():
             if plot not in plots:
                 raise ValueError(f"Task '{task_name}': plot {plot!r} is not selected for input {input_name!r}.")
+            if plot in scorecards:
+                raise ValueError(f"Task '{task_name}': scorecard {plot!r} does not support variable_kwargs.")
             if not isinstance(variables, dict):
                 raise ValueError(f"Task '{task_name}': plot {plot!r} variable_kwargs must be a mapping.")
             for variable, kwargs in variables.items():
@@ -544,6 +560,9 @@ def expand_mdt_plot_selections(
                     raise ValueError(f"Task '{task_name}': plot {plot!r} variable {variable!r} kwargs must be a mapping.")
         expanded[input_name] = {}
         for plot, variables in plots.items():
+            if plot in scorecards:
+                scorecard_overrides[(input_name, plot)] = overrides.get(plot, {})
+                continue
             entries = [
                 {
                     "variable": variable, "observation": roles["observation"], "model": roles["model"],
@@ -556,6 +575,7 @@ def expand_mdt_plot_selections(
             ]
             expanded[input_name][plot] = entries[0] if len(entries) == 1 else entries
     lookups["plots"] = expanded
+    return scorecard_overrides
 
 
 def resolve_mdt_variables(
@@ -1838,6 +1858,8 @@ class ConfigGenerator:
                 assignment_keys: dict[str, dict[tuple[str, str], str]] = {}
                 display_names: dict[str, dict[str, str]] = {}
                 selected_names: dict[str, set[str]] = {}
+                scorecard_selections: dict[tuple[str, str], list[str]] = {}
+                scorecard_overrides: dict[tuple[str, str], dict] = {}
                 for section, names in group_names.items():
                     if not isinstance(section, str):
                         raise ValueError(
@@ -1950,7 +1972,19 @@ class ConfigGenerator:
                                         assignments.append(assignment)
                                         seen_assignments.add(assignment)
                             if section == "plots" and plot_variable_mode:
-                                expand_mdt_plot_selections(plot_selections, configured_lookups, task_name)
+                                plot_templates = mdt_config.get("plots", {})
+                                scorecards = {
+                                    name for name, item in plot_templates.items()
+                                    if isinstance(item, dict) and item.get("type") == "scorecard"
+                                } if isinstance(plot_templates, dict) else set()
+                                scorecard_selections = {
+                                    (input_name, plot): variables
+                                    for input_name, plots in plot_selections.items()
+                                    for plot, variables in plots.items() if plot in scorecards
+                                }
+                                scorecard_overrides = expand_mdt_plot_selections(
+                                    plot_selections, configured_lookups, task_name, scorecards,
+                                )
                             names = list(dict.fromkeys(name for _, name in assignments))
                     if not isinstance(names, list) or not all(
                         isinstance(name, str) for name in names
@@ -2046,6 +2080,12 @@ class ConfigGenerator:
                     )
                     for section in ("statistics", "plots")
                 }
+                for assignment, overrides in scorecard_overrides.items():
+                    plot_name = assignment_keys["plots"][assignment]
+                    kwargs = task_config["plots"][plot_name].get("kwargs")
+                    if not isinstance(kwargs, dict):
+                        raise ValueError(f"Task '{task_name}': scorecard {plot_name!r} requires a kwargs mapping.")
+                    deep_merge(kwargs, overrides)
                 resolve_mdt_variables(
                     task_config, variable_lookups,
                     self.script_dir / "config_mdt_var.yaml", task_name,
@@ -2115,6 +2155,34 @@ class ConfigGenerator:
                                     f"{group_key!r} have the same savename {savename!r}."
                                 )
                             savenames[savename] = group_key
+
+                for (input_name, plot), variables in scorecard_selections.items():
+                    plot_name = assignment_keys["plots"][(input_name, plot)]
+                    item = task_config["plots"][plot_name]
+                    stats_lookups = variable_lookups.get("statistics", {})
+                    selected_stats = []
+                    for variable in variables:
+                        matches = [
+                            name for name, lookup in stats_lookups.items()
+                            if lookup.get("variable") == variable
+                            and task_config["statistics"][name].get("input") == input_name
+                        ]
+                        if len(matches) != 1:
+                            raise ValueError(
+                                f"Task '{task_name}': scorecard {plot_name!r} variable {variable!r} "
+                                f"requires exactly one selected statistics entry for input {input_name!r}."
+                            )
+                        selected_stats.append(matches[0])
+                    item["input"] = selected_stats[0] if len(selected_stats) == 1 else selected_stats
+                    labels = item["kwargs"].get("labels")
+                    if labels is not None:
+                        if not isinstance(labels, dict):
+                            raise ValueError(f"Task '{task_name}': scorecard {plot_name!r} labels must be a mapping.")
+                        item["kwargs"]["labels"] = {
+                            name: labels[variable] if variable in labels else labels[name]
+                            for variable, name in zip(variables, selected_stats)
+                            if variable in labels or name in labels
+                        }
 
                 if "prep" in task_config:
                     variables = meta.find_undeclared_variables(

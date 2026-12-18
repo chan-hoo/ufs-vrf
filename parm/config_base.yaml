@@ -45,6 +45,9 @@ tasks:
           perf_warm: [temperature_2m]
           radar: [temperature_2m]
           ridge_error: [temperature_2m, wind_10m]
+          scorecard_bias: [temperature_2m, dewpoint, wind_10m, pressure, humidity]
+          scorecard_metrics: [temperature_2m]
+          scorecard_rmse: [temperature_2m, dewpoint, wind_10m, pressure, humidity]
           taylor: [temperature_2m]
           timeseries_bias: [temperature_2m, wind_10m]
         pair_aer_multi:
