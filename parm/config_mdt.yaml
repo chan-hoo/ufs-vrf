@@ -448,7 +448,6 @@ plots:
   bias_maps:
     input: null
     region_mask: null
-    regions: null
     type: "spatial_bias_scatter"
     kwargs:
       savename: '{{ pair_name }}_{{ group_key }}{{ variable_suffix }}_{region}.png'
@@ -583,7 +582,6 @@ plots:
     input: null
     type: taylor
     region_mask: null
-    regions: null
     kwargs:
       var1: null
       var2: null

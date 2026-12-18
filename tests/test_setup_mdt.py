@@ -2110,7 +2110,10 @@ class MDTSetupTests(unittest.TestCase):
             for variable in ("temperature_2m", "dewpoint"):
                 with self.subTest(plot=plot, variable=variable):
                     entry = plots[f"{plot}_met_multi_{variable}"]
-                    self.assertEqual(entry["regions"], variables[variable]["regions"])
+                    if plot in ("bias_maps", "taylor"):
+                        self.assertNotIn("regions", entry)
+                    else:
+                        self.assertEqual(entry["regions"], variables[variable]["regions"])
                     self.assertEqual(entry["region_mask"], variables[variable]["region_mask"])
 
     def test_regional_plot_overrides_and_invalid_catalog_regions(self):

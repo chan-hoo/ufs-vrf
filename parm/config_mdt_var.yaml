@@ -113,7 +113,7 @@ u_wind_10m:
   regions: [WNA, ENA, MED, EAS, WAF, SAS]
   metrics: [rmse, mb]
   gcafs: UGRD
-  gcafs_gefs: u_wind
+  gcafs_gefs: u_wind_10m
   gefs: UGRD
   era5: u_wind_10m
   ghcnh: u_wind
@@ -125,7 +125,7 @@ v_wind_10m:
   regions: [WNA, ENA, MED, EAS, WAF, SAS]
   metrics: [rmse, mb]
   gcafs: VGRD
-  gcafs_gefs: v_wind
+  gcafs_gefs: v_wind_10m
   gefs: VGRD
   era5: v_wind_10m
   ghcnh: v_wind
