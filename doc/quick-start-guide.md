@@ -208,10 +208,8 @@ is preserved. A null statistics `regions` is likewise filled from the selected
 variable's `regions` (`all` or a non-empty list); an explicit statistics setting
 or lookup `kwargs.regions` takes precedence.
 
-Bias maps do not request regional filtering by default. For Taylor plots, setup
-fills a null `region_mask` from the selected variable; with `regions` omitted,
-MDT's regional handling resolves all regions in that mask. For warm-event
-performance and radar plots, setup fills null `regions` and
+Bias maps and Taylor plots do not request regional filtering by default. For
+warm-event performance and radar plots, setup fills null `regions` and
 `region_mask` from the selected variable. An explicit plot setting or lookup
 `kwargs.regions` takes precedence.
 For radar plots, it fills null `kwargs.metrics` from the variable's metrics,

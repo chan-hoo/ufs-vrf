@@ -737,11 +737,10 @@ class MDTSetupTests(unittest.TestCase):
                             selected = base["tasks"]["mdt_analysis"]["groups"]["plots"][input_name]
                             if isinstance(selected, dict) and shared_name in selected and len(selected[shared_name]) == 1:
                                 suffix = f"_{selected[shared_name][0]}"
-                        region_suffix = "_{region}" if shared_name == "taylor" else ""
                         self.assertEqual(
                             entry["kwargs"]["savename"],
                             f"{input_name.removeprefix('pair_')}_{shared_name}{suffix}"
-                            f"{region_suffix}.{extension}",
+                            f".{extension}",
                         )
                 for name, title in titles.items():
                     self.assertEqual(output["plots"][f"{name}_{input_name.removeprefix('pair_')}"]["kwargs"]["title"], title)
@@ -2114,10 +2113,12 @@ class MDTSetupTests(unittest.TestCase):
                         self.assertNotIn("regions", entry)
                     else:
                         self.assertEqual(entry["regions"], variables[variable]["regions"])
-                    if plot == "bias_maps":
+                    if plot in ("bias_maps", "taylor"):
                         self.assertNotIn("region_mask", entry)
                     else:
                         self.assertEqual(entry["region_mask"], variables[variable]["region_mask"])
+                    if plot == "taylor":
+                        self.assertEqual(entry["kwargs"]["savename"], f"met_multi_taylor_{variable}.png")
 
     def test_regional_plot_overrides_and_invalid_catalog_regions(self):
         variables_path = self.directory / "config_mdt_var.yaml"

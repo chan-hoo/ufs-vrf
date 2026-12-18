@@ -447,16 +447,14 @@ statistics:
 plots:
   bias_maps:
     input: null
-    type: "spatial_bias_scatter"
+    type: "statsmap"
     kwargs:
+      value: "mb"
+      cmap: "RdBu_r"
+      cbar_kwargs:
+        label: "Bias (Model - Obs)"
       savename: '{{ pair_name }}_{{ group_key }}{{ variable_suffix }}.png'
       title: '{{ app.forecast_type | upper }} vs {{ app.truth_obs_model | upper }} Bias'
-      col1: null
-      col2: null
-      cbar_kwargs:
-        label: "Bias (Model - Obs, K)"
-      lon_coord: "longitude"
-      lat_coord: "latitude"
   conditional_quantile:
     input: null
     type: conditional_quantile
@@ -580,13 +578,12 @@ plots:
   taylor:
     input: null
     type: taylor
-    region_mask: null
     kwargs:
       var1: null
       var2: null
       label1: '{{ app.truth_obs_model | upper }}'
       show_error_table: true
-      savename: '{{ pair_name }}_{{ group_key }}{{ variable_suffix }}_{region}.png'
+      savename: '{{ pair_name }}_{{ group_key }}{{ variable_suffix }}.png'
   timeseries:
     input: null
     type: timeseries
