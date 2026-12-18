@@ -206,6 +206,11 @@ and that input's observation and model. They produce entries such as
 list in `config_mdt_var.yaml`. A non-null metrics list in the statistics entry
 is preserved.
 
+For bias maps, setup fills a null `region_mask` from the selected variable.
+For radar plots, it fills null `kwargs.metrics` from the variable's metrics,
+omitting unsupported radar metrics with a warning. A non-null plot setting is
+preserved. Regional plots require their input pairing to carry the chosen mask.
+
 For gridded statistics, set `kwargs` on an input's statistics lookup to apply
 options to all its selected variables. For example, reducing only over time
 preserves spatial dimensions:
@@ -342,8 +347,8 @@ template. A plot field using these variables requires two nonempty parts.
 
 MDT templates can reference resolved `nco_vars` directly, such as
 `{{ COMINgcafs }}`, along with `{{ HOMEufsvrf }}` and `{{ app.platform }}`.
-For `forecast_type: gefs`, job cards export `COMINgefs`; MDT job cards also
-export `COMINgcafs`. For `gcafs`, job cards export `COMINgcafs`; for
+For `forecast_type: gefs`, job cards export `COMINgefs`. For `gcafs`,
+job cards export `COMINgcafs`; for
 `gcafs_gefs`, they export both `COMINgcafs` and `COMINgefs`. Define the
 relevant paths in `nco_vars`, or use `null` for a remote input, which omits
 that export.

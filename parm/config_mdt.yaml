@@ -486,7 +486,7 @@ plots:
     regions: ["WNA", "ENA"]
     type: "spatial_bias_scatter"
     kwargs:
-      savename: '{{ pair_name }}_{{ group_key }}{{ variable_suffix }}.png'
+      savename: '{{ pair_name }}_{{ group_key }}{{ variable_suffix }}_{region}.png'
       title: '{{ app.forecast_type | upper }} vs {{ app.truth_obs_model | upper }} Bias'
       col1: null
       col2: null
@@ -513,12 +513,13 @@ plots:
       savename: '{{ pair_name }}_{{ group_key }}{{ variable_suffix }}_{region}.png'
   radar:
     input: null
+    type: "radar"
     regions: ["WNA", "ENA", "MED"]
     kwargs:
       obs_var: null
       mod_var: null
       metrics: null
-      savename: '{{ pair_name }}_{{ group_key }}{{ variable_suffix }}.png'
+      savename: '{{ pair_name }}_{{ group_key }}{{ variable_suffix }}_{region}.png'
   ridge_error:
     input: null
     type: "ridgeline"

@@ -60,6 +60,9 @@ logging.basicConfig(
 
 logger = logging.getLogger(__name__)
 
+# monet-plots returns zero for unsupported radar metrics.
+RADAR_METRICS = frozenset({"R", "NMB", "NME", "RMSE", "MAE", "E1", "D1", "KGE", "CCC"})
+
 # ---------------------------------------------------------------------
 # datetime format
 # ---------------------------------------------------------------------
@@ -677,12 +680,21 @@ def resolve_mdt_variables(
             mapping = variables.get(variable_name)
             if not isinstance(mapping, dict):
                 raise ValueError(f"{context}: unknown variable mapping {variable_name!r} in {variable_path}.")
-            if section == "statistics" and "region_mask" in item and item["region_mask"] is None:
+            if "region_mask" in item and item["region_mask"] is None:
                 mask = mapping.get("region_mask")
-                if mask is not None and (not isinstance(mask, str) or not mask.strip()):
+                if (section == "plots" and mask is None) or (
+                    mask is not None and (not isinstance(mask, str) or not mask.strip())
+                ):
                     raise ValueError(f"{context}: variable {variable_name!r} has an invalid region_mask in {variable_path}.")
                 item["region_mask"] = mask
-            if section == "statistics" and "metrics" in item and item["metrics"] is None:
+            kwargs = item.get("kwargs")
+            if not isinstance(kwargs, dict):
+                raise ValueError(f"{context}: variable_lookup requires a kwargs mapping.")
+            metrics_target = item if section == "statistics" else kwargs
+            if (
+                (section == "statistics" or item.get("type") == "radar")
+                and "metrics" in metrics_target and metrics_target["metrics"] is None
+            ):
                 metrics = mapping.get("metrics")
                 if not isinstance(metrics, list) or not metrics or not all(
                     isinstance(metric, str) and metric.strip() for metric in metrics
@@ -690,7 +702,14 @@ def resolve_mdt_variables(
                     raise ValueError(
                         f"{context}: variable {variable_name!r} has no valid metrics list in {variable_path}."
                     )
-                item["metrics"] = deepcopy(metrics)
+                if section == "plots":
+                    unsupported = [metric for metric in metrics if metric.upper() not in RADAR_METRICS]
+                    metrics = [metric for metric in metrics if metric.upper() in RADAR_METRICS]
+                    if unsupported:
+                        logger.warning("%s: skipping unsupported radar metrics %s.", context, unsupported)
+                    if not metrics:
+                        raise ValueError(f"{context}: variable {variable_name!r} has no supported radar metrics.")
+                metrics_target["metrics"] = deepcopy(metrics)
             values = []
             for role in ("observation", "model"):
                 source = lookup[role]
@@ -702,9 +721,6 @@ def resolve_mdt_variables(
                     )
                 values.append(value)
 
-            kwargs = item.get("kwargs")
-            if not isinstance(kwargs, dict):
-                raise ValueError(f"{context}: variable_lookup requires a kwargs mapping.")
             pairs = (("obs_var", "mod_var"),) if section == "statistics" else (
                 ("var1", "var2"), ("col1", "col2"),
                 ("obs_var", "mod_var"),
@@ -1530,8 +1546,6 @@ class ConfigGenerator:
                 comin_names = ["COMINgcafs"] if forecast_type != "gefs" else []
                 if forecast_type in ("gcafs_gefs", "gefs"):
                     comin_names.append("COMINgefs")
-                if forecast_type == "gefs" and task_name.startswith("mdt_"):
-                    comin_names.append("COMINgcafs")
                 for name in comin_names:
                     value = context[name]
                     if value is not None and (not isinstance(value, str) or not value.strip()):

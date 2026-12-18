@@ -94,7 +94,7 @@ class MDTSetupTests(unittest.TestCase):
             generator.generate()
         return generator
 
-    def test_gefs_job_cards_set_comins_by_task_and_allow_remote_input(self):
+    def test_gefs_job_cards_export_gefs_comin_and_allow_remote_input(self):
         base = deepcopy(self.base)
         base["app"]["forecast_type"] = "gefs"
         base["nco_vars"]["OPS_PATH"] = str(self.directory / "ops")
@@ -111,24 +111,24 @@ class MDTSetupTests(unittest.TestCase):
         for path in generator.generate_job_cards():
             contents = path.read_text()
             self.assertIn('export COMINgefs="${COMINgefs:-/forecast/gefs}"', contents)
-            self.assertEqual(
-                'export COMINgcafs="${COMINgcafs:-/forecast/gcafs}"' in contents,
-                path.name in ("jufsvrf_mdt_prep", "jufsvrf_mdt_analysis"),
-            )
+            self.assertNotIn("export COMINgcafs=", contents)
             subprocess.run(["bash", "-n", str(path)], check=True)
 
         base["nco_vars"]["COMINgefs"] = None
         base["task_list"] = ["mdt_prep"]
         contents = generator.generate_job_cards()[0].read_text()
         self.assertNotIn("export COMINgefs=", contents)
-        self.assertIn('export COMINgcafs="${COMINgcafs:-/forecast/gcafs}"', contents)
+        self.assertNotIn("export COMINgcafs=", contents)
 
         del base["nco_vars"]["COMINgcafs"]
         contents = generator.generate_job_cards()[0].read_text()
         self.assertNotIn("export COMINgcafs=", contents)
 
         base["nco_vars"]["COMINgcafs"] = " "
-        with self.assertRaisesRegex(ValueError, "nco_vars.COMINgcafs must be"):
+        contents = generator.generate_job_cards()[0].read_text()
+        self.assertNotIn("export COMINgcafs=", contents)
+        base["nco_vars"]["COMINgefs"] = " "
+        with self.assertRaisesRegex(ValueError, "nco_vars.COMINgefs must be"):
             generator.generate_job_cards()
 
     def test_gcafs_forecast_job_cards_export_configured_comins(self):
@@ -224,13 +224,18 @@ class MDTSetupTests(unittest.TestCase):
         base["nco_vars"]["OPS_PATH"] = str(self.directory / "ops")
         generator = self.generate(base)
         generator.exp_cases_dir = self.directory / "cases"
+        prep = yaml.safe_load((self.directory / "config_mdt_prep.yaml").read_text())
+        files = prep["data"]["gcafs_aod"]["kwargs"]["files"]
+        self.assertTrue(files)
+        self.assertTrue(all(
+            path.startswith(f'{ROOT}/fix/data_{base["app"]["platform"]}/ctest/gcafs/forecast/')
+            and "{{" not in path for path in files
+        ))
         for path in generator.generate_job_cards():
             contents = path.read_text()
             self.assertNotIn("export COMINgefs=", contents)
-            self.assertIn(
-                f'export COMINgcafs="${{COMINgcafs:-{ROOT}/fix/data_{base["app"]["platform"]}/ctest/gcafs/forecast}}"',
-                contents,
-            )
+            self.assertNotIn("export COMINgcafs=", contents)
+            subprocess.run(["bash", "-n", str(path)], check=True)
 
     def test_shared_plot_uses_lookup_variable_in_title(self):
         base = deepcopy(self.base)
@@ -2022,6 +2027,74 @@ class MDTSetupTests(unittest.TestCase):
                 self.assertEqual(plot["kwargs"]["savename"], f"era5_grid_rmse_map_{variable}_{{region}}.png")
         self.assertIn("ERA5", plots["bias_maps_era5_grid"]["kwargs"]["title"])
 
+    def test_bias_map_mask_and_radar_metrics_follow_variable(self):
+        base = deepcopy(self.experiment_base)
+        base["task_list"] = ["mdt_analysis"]
+        task = base["tasks"]["mdt_analysis"]
+        task["groups"]["plots"]["pair_met_multi"]["radar"].append("dewpoint")
+        with self.assertLogs(setup.logger, level="WARNING") as logs:
+            self.generate(base)
+        plots = yaml.safe_load((self.directory / "config_mdt_analysis.yaml").read_text())["plots"]
+        variables = yaml.safe_load((ROOT / "parm" / "config_mdt_var.yaml").read_text())
+        for pair in ("met_multi", "era5_grid"):
+            plot = plots[f"bias_maps_{pair}"]
+            self.assertEqual(plot["region_mask"], variables["temperature_2m"]["region_mask"])
+            self.assertEqual(plot["kwargs"]["savename"], f"{pair}_bias_maps_temperature_2m_{{region}}.png")
+        self.assertEqual(plots["radar_met_multi_temperature_2m"]["type"], "radar")
+        self.assertEqual(
+            plots["radar_met_multi_temperature_2m"]["kwargs"]["metrics"],
+            ["rmse", "mae", "d1", "e1"],
+        )
+        self.assertEqual(plots["radar_met_multi_dewpoint"]["kwargs"]["metrics"], ["rmse", "mae"])
+        self.assertEqual(
+            plots["radar_met_multi_dewpoint"]["kwargs"]["savename"],
+            "met_multi_radar_dewpoint_{region}.png",
+        )
+        self.assertTrue(any("skipping unsupported radar metrics" in message for message in logs.output))
+
+    def test_radar_metric_override_and_missing_supported_metrics(self):
+        base = deepcopy(self.experiment_base)
+        base["task_list"] = ["mdt_analysis"]
+        task = base["tasks"]["mdt_analysis"]
+        task["variable_lookups"]["plots"]["pair_met_multi"]["kwargs"]["radar"] = {"metrics": ["R", "KGE"]}
+        self.generate(base)
+        plots = yaml.safe_load((self.directory / "config_mdt_analysis.yaml").read_text())["plots"]
+        self.assertEqual(plots["radar_met_multi"]["kwargs"]["metrics"], ["R", "KGE"])
+
+        del task["variable_lookups"]["plots"]["pair_met_multi"]["kwargs"]["radar"]
+        variables_path = self.directory / "config_mdt_var.yaml"
+        variables = yaml.safe_load(variables_path.read_text())
+        variables["temperature_2m"]["metrics"] = ["mb", "mse"]
+        variables_path.write_text(yaml.safe_dump(variables))
+        (self.directory / "config_mdt.yaml").write_text(yaml.safe_dump(self.mdt))
+        with self.assertRaisesRegex(ValueError, "no supported radar metrics"):
+            self.generate(base, script_dir=self.directory)
+
+    def test_bias_map_mask_override_and_missing_mapping(self):
+        base = deepcopy(self.base)
+        base["task_list"] = ["mdt_analysis"]
+        task = base["tasks"]["mdt_analysis"]
+        task["groups"] = {"pairing": ["pair_gefs_aeronet"], "plots": {"pair_gefs_aeronet": ["bias_maps"]}}
+        task["variable_lookups"] = {
+            "plots": {"bias_maps": {"variable": "aod_550", "observation": "aeronet", "model": "gefs"}}
+        }
+        mdt = deepcopy(self.mdt)
+        mdt["plots"]["bias_maps"]["region_mask"] = "giorgi"
+        mdt_path = self.directory / "config_mdt.yaml"
+        mdt_path.write_text(yaml.safe_dump(mdt))
+        self.generate(base, script_dir=self.directory)
+        plots = yaml.safe_load((self.directory / "config_mdt_analysis.yaml").read_text())["plots"]
+        self.assertEqual(plots["bias_maps_gefs_aeronet"]["region_mask"], "giorgi")
+
+        mdt["plots"]["bias_maps"]["region_mask"] = None
+        mdt_path.write_text(yaml.safe_dump(mdt))
+        variables_path = self.directory / "config_mdt_var.yaml"
+        variables = yaml.safe_load(variables_path.read_text())
+        del variables["aod_550"]["region_mask"]
+        variables_path.write_text(yaml.safe_dump(variables))
+        with self.assertRaisesRegex(ValueError, "invalid region_mask"):
+            self.generate(base, script_dir=self.directory)
+
     def test_repeated_bias_maps_are_named_by_plot_then_pair(self):
         base = deepcopy(self.experiment_base)
         base["task_list"] = ["mdt_analysis"]
@@ -2031,7 +2104,7 @@ class MDTSetupTests(unittest.TestCase):
             with self.subTest(pair=pair):
                 plot = plots[f"bias_maps_{pair}"]
                 self.assertEqual(plot["input"], f"pair_{pair}")
-                self.assertEqual(plot["kwargs"]["savename"], f"{pair}_bias_maps_temperature_2m.png")
+                self.assertEqual(plot["kwargs"]["savename"], f"{pair}_bias_maps_temperature_2m_{{region}}.png")
                 self.assertNotIn(f"pair_{pair}_bias_maps", plots)
 
         base["tasks"]["mdt_analysis"]["groups"]["plots"]["pair_era5_grid"]["bias_maps"].append("pressure")
