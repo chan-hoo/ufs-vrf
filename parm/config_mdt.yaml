@@ -501,8 +501,8 @@ plots:
     input: null
     type: "statsmap"
     kwargs:
-      value: "rmse"
-      cmap: "YlOrRd"
+      value: "{{ 'mb' if variable == 'temperature_2m' else 'rmse' }}"
+      cmap: "{{ 'RdBu_r' if variable == 'temperature_2m' else 'YlOrRd' }}"
       cbar_kwargs:
         label: "RMSE"
       title: '{{ app.forecast_type | upper }}: {{ variable }}: RMSE'

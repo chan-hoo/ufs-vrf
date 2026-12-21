@@ -97,7 +97,7 @@ temperature:
 
 temperature_2m:
   region_mask: ipcc_ar6
-  regions: all
+  regions: [WNA, ENA, MED, EAS, WAF, SAS]
   metrics: [rmse, mb, mae, mse, mape, ioa_m, fac2, r2, d1, e1, ac]
   gcafs: TMP
   gcafs_gefs: temperature

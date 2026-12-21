@@ -2077,7 +2077,10 @@ class MDTSetupTests(unittest.TestCase):
                 plot = plots[f"rmse_map_era5_grid_{variable}"]
                 self.assertEqual(plot["input"], stats_name)
                 self.assertEqual(output["statistics"][stats_name]["kwargs"]["dim"], ["time"])
-                self.assertEqual(plot["kwargs"]["value"], "rmse")
+                expected_value = "mb" if variable == "temperature_2m" else "rmse"
+                self.assertEqual(plot["kwargs"]["value"], expected_value)
+                expected_cmap = "RdBu_r" if variable == "temperature_2m" else "YlOrRd"
+                self.assertEqual(plot["kwargs"]["cmap"], expected_cmap)
                 self.assertIn(variable, plot["kwargs"]["title"])
                 self.assertEqual(plot["kwargs"]["savename"], f"era5_grid_rmse_map_{variable}_{{region}}.png")
         self.assertIn("ERA5", plots["bias_maps_era5_grid"]["kwargs"]["title"])
