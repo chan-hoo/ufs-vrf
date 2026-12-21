@@ -23,8 +23,8 @@ task_list:
 tasks:
   mdt_prep:
     groups:
-      data: [gcafs_met, ndbc_obs]
-      prep: [store_dir, summary_file]
+      data: &mdt_data [gcafs_met, ndbc_obs]
+      prep: &mdt_prep [store_dir, summary_file]
     hpc:
       memory_per_node: null
       nprocs: 1
@@ -32,8 +32,8 @@ tasks:
     external_data: true
   mdt_analysis:
     groups:
-      data: [gcafs_met, ndbc_obs]
-      prep: [store_dir, summary_file]
+      data: *mdt_data
+      prep: *mdt_prep
       pairing: [pair_gcafs_ndbc]
       statistics:
         pair_gcafs_ndbc: [temperature_2m, dewpoint, wind_10m, pressure]
