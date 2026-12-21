@@ -562,6 +562,8 @@ plots:
       savename: '{{ pair_name }}_{{ group_key }}.png'
   spatial:
     input: null
+    region_mask: null
+    regions: null
     type: spatial_bias_scatter
     kwargs:
       savename: '{{ pair_name }}_{{ group_key }}{{ variable_suffix }}.png'
@@ -575,6 +577,8 @@ plots:
       col2: null
       cbar_kwargs:
         label: 'Bias (Model - Obs)'
+      lon_coord: "longitude"
+      lat_coord: "latitude"
   taylor:
     input: null
     type: taylor

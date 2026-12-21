@@ -50,8 +50,6 @@ tasks:
           model: "{{ app.forecast_type }}"
           kwargs:
             spatial:
-              lon_coord: longitude
-              lat_coord: latitude
               resolution: "50m"  # Choose "10m", "50m", or "110m".
               states: false
     hpc:

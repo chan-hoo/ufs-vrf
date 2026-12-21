@@ -50,7 +50,6 @@ tasks:
           observation: "{{ app.truth_obs_model | lower }}"
           model: "{{ app.forecast_type }}"
           kwargs:
-            spatial: {lon_coord: longitude, lat_coord: latitude}
             timeseries_bias: {freq: "3h"}
     hpc:
       memory_per_node: null

@@ -345,6 +345,11 @@ class MDTSetupTests(unittest.TestCase):
         self.assertEqual(wind["cbar_kwargs"]["label"], "Bias (Model - Obs)")
         self.assertNotIn("cbar_label", temp)
         self.assertNotIn("cbar_label", wind)
+        temp_plot = plots["spatial_gcafs_ghcnh_temperature_2m"]
+        wind_plot = plots["spatial_gcafs_ghcnh_wind_10m"]
+        for plot in (temp_plot, wind_plot):
+            self.assertEqual(plot["region_mask"], "ipcc_ar6")
+            self.assertEqual((plot["kwargs"]["lon_coord"], plot["kwargs"]["lat_coord"]), ("longitude", "latitude"))
 
     def test_legacy_plot_name_is_rejected(self):
         base = deepcopy(self.base)
