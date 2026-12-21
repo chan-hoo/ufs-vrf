@@ -1400,6 +1400,9 @@ class MDTSetupTests(unittest.TestCase):
         taylor = next(item for item in met_plots if item["type"] == "taylor")
         self.assertIn("vs GHCNH Bias", spatial["kwargs"]["title"])
         self.assertEqual(taylor["kwargs"]["label1"], "GHCNH")
+        radar = next(item for item in met_plots if item["type"] == "radar")
+        self.assertEqual(radar["regions"], self.mdt["plots"]["radar"]["regions"])
+        self.assertEqual(radar["kwargs"]["metrics"], self.mdt["plots"]["radar"]["kwargs"]["metrics"])
 
     def test_pairing_assignments_reject_invalid_references(self):
         base = deepcopy(self.base)
@@ -2228,7 +2231,7 @@ class MDTSetupTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "no supported radar metrics"):
             self.generate(base, script_dir=self.directory)
 
-    def test_radar_without_template_region_mask_disables_regional_selection(self):
+    def test_radar_without_template_region_mask_preserves_explicit_regions(self):
         variables_path = self.directory / "config_mdt_var.yaml"
         radar = {
             "type": "radar",
@@ -2236,7 +2239,6 @@ class MDTSetupTests(unittest.TestCase):
             "kwargs": {
                 "obs_var": None,
                 "mod_var": None,
-                "regions": ["MED"],
                 "metrics": ["R", "RMSE"],
                 "savename": "radar_{region}.png",
             },
@@ -2253,12 +2255,19 @@ class MDTSetupTests(unittest.TestCase):
         setup.resolve_mdt_variables(task_config, lookups, variables_path, "analysis")
 
         resolved = task_config["plots"]["radar"]
-        self.assertNotIn("regions", resolved)
-        self.assertNotIn("regions", resolved["kwargs"])
+        self.assertEqual(resolved["regions"], ["WNA"])
         self.assertEqual(resolved["kwargs"]["metrics"], ["R", "RMSE"])
         self.assertEqual(resolved["kwargs"]["obs_var"], "temperature")
         self.assertEqual(resolved["kwargs"]["mod_var"], "TMP")
-        self.assertEqual(resolved["kwargs"]["savename"], "radar.png")
+        self.assertEqual(resolved["kwargs"]["savename"], "radar_{region}.png")
+
+        no_regions = deepcopy(radar)
+        no_regions["regions"] = None
+        no_regions_task = {"plots": {"radar": no_regions}}
+        setup.resolve_mdt_variables(no_regions_task, lookups, variables_path, "analysis")
+        no_regions_resolved = no_regions_task["plots"]["radar"]
+        self.assertNotIn("regions", no_regions_resolved)
+        self.assertEqual(no_regions_resolved["kwargs"]["savename"], "radar.png")
 
         masked_task = {"plots": {"radar": masked_radar}}
         setup.resolve_mdt_variables(masked_task, lookups, variables_path, "analysis")

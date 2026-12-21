@@ -788,9 +788,16 @@ def resolve_mdt_variables(
         )
         if has_region_mask:
             continue
-        item.pop("regions", None)
+        regions = item.get("regions")
+        if regions is None:
+            item.pop("regions", None)
         if isinstance(kwargs, dict):
-            kwargs.pop("regions", None)
+            kwargs_regions = kwargs.get("regions")
+            if kwargs_regions is None:
+                kwargs.pop("regions", None)
+        else:
+            kwargs_regions = None
+        if regions is None and kwargs_regions is None and isinstance(kwargs, dict):
             savename = kwargs.get("savename")
             if isinstance(savename, str):
                 kwargs["savename"] = savename.replace("_{region}", "").replace("{region}", "")
