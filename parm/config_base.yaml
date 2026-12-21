@@ -52,9 +52,6 @@ tasks:
           timeseries_bias: [temperature_2m, wind_10m]
         pair_aer_multi:
           scatter: [pm25]
-        pair_era5_grid:
-          bias_maps: [temperature_2m]
-          rmse_map: [temperature_2m, u_wind_10m]
     variable_lookups: # variables can be found in config_mdt_var.yaml
       inputs:
         pair_met_multi: {observation: ghcnh, model: "{{ app.forecast_type }}"}

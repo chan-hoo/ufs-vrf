@@ -561,7 +561,6 @@ plots:
       savename: '{{ pair_name }}_{{ group_key }}.png'
   spatial:
     input: null
-    region_mask: null
     type: spatial_bias_scatter
     kwargs:
       savename: '{{ pair_name }}_{{ group_key }}{{ variable_suffix }}.png'
