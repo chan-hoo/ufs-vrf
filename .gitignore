@@ -1,4 +1,5 @@
 *.swp
+parm/__pycache__/
 parm/config.yaml
 parm/exp_cases/
 parm/PTMP/
