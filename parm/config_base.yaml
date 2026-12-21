@@ -73,9 +73,6 @@ tasks:
         pair_aer_multi:
           kwargs:
             scatter: {title: "GCAFS/GEFS vs OPENAQ {{ variable | upper }}"}
-        pair_era5_grid:
-          kwargs:
-            bias_maps: {title: "GCAFS vs ERA5 Bias"}
     hpc:
       memory_per_node: null
       nprocs: 4
