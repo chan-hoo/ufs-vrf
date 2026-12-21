@@ -59,7 +59,7 @@ tasks:
       inputs:
         pair_met_multi: {observation: ghcnh, model: "{{ app.forecast_type }}"}
         pair_aer_multi: {observation: openaq, model: "{{ app.forecast_type }}"}
-        pair_era5_grid: {observation: era5, model: "{{ app.forecast_type }}"}
+        pair_era5_grid: {observation: era5, model: gcafs}
       statistics:
         pair_era5_grid:
           kwargs: {dim: ["time"]}
