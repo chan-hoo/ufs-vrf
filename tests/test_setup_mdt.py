@@ -1383,6 +1383,24 @@ class MDTSetupTests(unittest.TestCase):
             "CUSTOM_MODEL vs CUSTOM_OBS Bias temperature",
         )
 
+    def test_multiple_observation_models_do_not_require_truth_obs_model(self):
+        base = deepcopy(self.experiment_base)
+        base["task_list"] = ["mdt_analysis"]
+        self.assertNotIn("truth_obs_model", base["app"])
+        (self.directory / "config_mdt.yaml").write_text(yaml.safe_dump(self.mdt))
+
+        self.generate(base, script_dir=self.directory)
+
+        output = yaml.safe_load((self.directory / "config_mdt_analysis.yaml").read_text())
+        met_plots = [
+            item for item in output["plots"].values()
+            if item.get("input") == "pair_met_multi"
+        ]
+        spatial = next(item for item in met_plots if item["type"] == "spatial_bias_scatter")
+        taylor = next(item for item in met_plots if item["type"] == "taylor")
+        self.assertIn("vs GHCNH Bias", spatial["kwargs"]["title"])
+        self.assertEqual(taylor["kwargs"]["label1"], "GHCNH")
+
     def test_pairing_assignments_reject_invalid_references(self):
         base = deepcopy(self.base)
         base["task_list"] = ["mdt_analysis"]

@@ -2275,6 +2275,8 @@ class ConfigGenerator:
                                     f"Task '{task_name}': {section} entry {group_key!r} "
                                     "requires a variable lookup for its template."
                                 )
+                            if isinstance(lookup, dict) and isinstance(lookup.get("observation"), str):
+                                name_context["observation"] = lookup["observation"]
                             if isinstance(pairing, str):
                                 pair_name = pairing.removeprefix("pair_")
                                 name_context["pair_name"] = pair_name

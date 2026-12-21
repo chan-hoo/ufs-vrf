@@ -454,7 +454,7 @@ plots:
       cbar_kwargs:
         label: "Bias (Model - Obs)"
       savename: '{{ pair_name }}_{{ group_key }}{{ variable_suffix }}.png'
-      title: '{{ app.forecast_type | upper }} vs {{ app.truth_obs_model | upper }} Bias'
+      title: '{{ app.forecast_type | upper }} vs {{ app.truth_obs_model | default(observation | default("OBS")) | upper }} Bias'
   conditional_quantile:
     input: null
     type: conditional_quantile
@@ -494,7 +494,7 @@ plots:
       x_range: [-12.0, 12.0]
       overlap: 0.6
       cmap: "coolwarm"
-      title: '{{ app.forecast_type | upper }} vs {{ app.truth_obs_model | upper }} error by region'
+      title: '{{ app.forecast_type | upper }} vs {{ app.truth_obs_model | default(observation | default("OBS")) | upper }} error by region'
       savename: '{{ pair_name }}_{{ group_key }}{{ variable_suffix }}.png'
   rmse_map:
     input: null
@@ -513,7 +513,7 @@ plots:
       savename: '{{ pair_name }}_{{ group_key }}{{ variable_suffix }}.png'
       var1: null
       var2: null
-      title: '{{ app.forecast_type | upper }} vs {{ app.truth_obs_model | upper }} {{ variable }}'
+      title: '{{ app.forecast_type | upper }} vs {{ app.truth_obs_model | default(observation | default("OBS")) | upper }} {{ variable }}'
       alpha: 0.7
   scorecard_bias:
     input: null
@@ -566,7 +566,7 @@ plots:
     type: spatial_bias_scatter
     kwargs:
       savename: '{{ pair_name }}_{{ group_key }}{{ variable_suffix }}.png'
-      title: '{{ app.forecast_type | upper }} vs {{ app.truth_obs_model | upper }} Bias {{ variable }}'
+      title: '{{ app.forecast_type | upper }} vs {{ app.truth_obs_model | default(observation | default("OBS")) | upper }} Bias {{ variable }}'
       resolution: "10m" # Choose "10m", "50m", or "110m".
       states:  # Set to false to hide state and province borders.
         edgecolor: gray
@@ -584,7 +584,7 @@ plots:
     kwargs:
       var1: null
       var2: null
-      label1: '{{ app.truth_obs_model | upper }}'
+      label1: '{{ app.truth_obs_model | default(observation | default("OBS")) | upper }}'
       show_error_table: true
       savename: '{{ pair_name }}_{{ group_key }}{{ variable_suffix }}.png'
   timeseries:
@@ -595,7 +595,7 @@ plots:
       spatial_mean: true
       columns:
         obs_col:
-          label: '{{ app.truth_obs_model | upper }}'
+          label: '{{ app.truth_obs_model | default(observation | default("OBS")) | upper }}'
           color: black
         mod_col:
           label: '{{ app.forecast_type | upper }}'
@@ -605,7 +605,7 @@ plots:
     type: timeseriesstat
     kwargs:
       savename: '{{ pair_name }}_{{ group_key }}{{ variable_suffix }}.png'
-      title: '{{ app.forecast_type | upper }} vs {{ app.truth_obs_model | upper }} Bias {{ variable }}'
+      title: '{{ app.forecast_type | upper }} vs {{ app.truth_obs_model | default(observation | default("OBS")) | upper }} Bias {{ variable }}'
       var1: null
       var2: null
       freq: "1D"
@@ -614,7 +614,7 @@ plots:
     type: timeseriesstat
     kwargs:
       savename: '{{ pair_name }}_{{ group_key }}{{ variable_suffix }}.png'
-      title: '{{ app.forecast_type | upper }} vs {{ app.truth_obs_model | upper }} RMSE {{ variable }}'
+      title: '{{ app.forecast_type | upper }} vs {{ app.truth_obs_model | default(observation | default("OBS")) | upper }} RMSE {{ variable }}'
       var1: null
       var2: null
       freq: "1D"
@@ -628,7 +628,7 @@ plots:
       var2: press
       columns:
         obs_col:
-          label: '{{ app.truth_obs_model | upper }}'
+          label: '{{ app.truth_obs_model | default(observation | default("OBS")) | upper }}'
           color: black
         mod_col:
           label: '{{ app.forecast_type | upper }}'

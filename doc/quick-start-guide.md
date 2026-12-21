@@ -343,7 +343,9 @@ for `pair_gcafs_ghcnh`, `stats`, and the `temperature_2m` lookup.
 Other filenames remain unchanged.
 
 Many catalogue plot titles and labels use `{{ app.forecast_type }}` and
-`{{ app.truth_obs_model }}` for forecast and observation names.
+`{{ app.truth_obs_model }}` for forecast and observation names. When
+`app.truth_obs_model` is omitted, the catalogue uses the selected plot lookup's
+observation name, falling back to `OBS` when no lookup observation is available.
 Plot `kwargs` templates, including nested column labels, can also use `{{ pair_first }}` and
 `{{ pair_second }}` for the first two underscore-separated parts of the input
 name, after removing the optional `pair_` prefix. For reductions and combined
