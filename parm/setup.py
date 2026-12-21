@@ -360,6 +360,7 @@ def config_reference_names(value: Any) -> set[str]:
 
 def expand_mdt_variable_lookups(
     task_config: dict, lookups: Any, section: str, task_name: str, group_names: dict[str, str],
+    shared_roles: dict,
 ) -> set[str]:
     """Create entries per lookup and return names already containing the variable."""
     if not isinstance(lookups, dict) or section not in lookups:
@@ -390,12 +391,13 @@ def expand_mdt_variable_lookups(
             context = f"Task '{task_name}': {section} entry {name!r}"
             if not isinstance(lookup, dict):
                 raise ValueError(f"{context}: variable lookup must be a mapping.")
-            lookup = deepcopy(lookup)
+            input_name = entry.get("input") if isinstance(entry, dict) else None
+            defaults = shared_roles.get(input_name, {}) if isinstance(input_name, str) else {}
+            lookup = {**defaults, **deepcopy(lookup)}
             overrides = lookup.pop("kwargs", {})
             if not isinstance(overrides, dict):
                 raise ValueError(f"{context}: variable lookup kwargs must be a mapping.")
             variable = lookup.get("variable")
-            input_name = entry.get("input") if isinstance(entry, dict) else None
             shared_statistics = (
                 section == "statistics"
                 and group_names.get(name, name) == "stats"
@@ -495,6 +497,7 @@ def normalize_mdt_input_lookups(
 
 def expand_mdt_statistics_selections(
     assignments: list[tuple[str, str]], lookups: Any, source: dict, task_name: str,
+    shared_roles: dict,
 ) -> list[tuple[str, str]]:
     """Translate per-input variable selections to shared statistics lookups."""
     variables = [name for _, name in assignments if name not in source]
@@ -507,14 +510,16 @@ def expand_mdt_statistics_selections(
             raise ValueError(
                 f"Task '{task_name}': statistics variable {variable!r} must be a valid name component."
             )
-    if not isinstance(lookups, dict) or not isinstance(lookups.get("statistics"), dict):
+    if not isinstance(lookups, dict) or (
+        "statistics" in lookups and not isinstance(lookups["statistics"], dict)
+    ):
         raise ValueError(
             f"Task '{task_name}': unknown statistics entries: {variables}; "
             "variable selections require per-input observation and model lookups."
         )
-    input_lookups = lookups["statistics"]
+    input_lookups = lookups.get("statistics", {})
     input_names = list(dict.fromkeys(input_name for input_name, _ in assignments))
-    if not any(input_name in input_lookups for input_name in input_names):
+    if not any(input_name in input_lookups or input_name in shared_roles for input_name in input_names):
         raise ValueError(
             f"Task '{task_name}': unknown statistics entries: {variables}; "
             "variable selections require per-input observation and model lookups."
@@ -524,7 +529,8 @@ def expand_mdt_statistics_selections(
             raise ValueError(f"Task '{task_name}': statistics lookup input {input_name!r} is not selected.")
     expanded = {}
     for input_name in input_names:
-        roles = input_lookups.get(input_name)
+        section_roles = input_lookups.get(input_name, {})
+        roles = {**shared_roles.get(input_name, {}), **section_roles} if isinstance(section_roles, dict) else section_roles
         if (
             not isinstance(roles, dict)
             or not {"observation", "model"} <= roles.keys()
@@ -565,7 +571,7 @@ def expand_mdt_statistics_selections(
 
 def expand_mdt_plot_selections(
     selections: dict[str, dict[str, list[str]]], lookups: Any, task_name: str,
-    scorecards: set[str],
+    scorecards: set[str], shared_roles: dict,
 ) -> dict[tuple[str, str], dict]:
     """Translate per-input, per-plot variable selections to plot lookups."""
     if not isinstance(lookups, dict):
@@ -573,7 +579,10 @@ def expand_mdt_plot_selections(
     if "plots" in lookups and not isinstance(lookups["plots"], dict):
         raise ValueError(f"Task '{task_name}': plot variable selections require per-input variable_lookups.")
     if "plots" not in lookups:
-        if any(plot not in scorecards for plots in selections.values() for plot in plots):
+        if any(
+            plot not in scorecards and input_name not in shared_roles
+            for input_name, plots in selections.items() for plot in plots
+        ):
             raise ValueError(f"Task '{task_name}': plot variable selections require per-input variable_lookups.")
         lookups["plots"] = {}
     input_lookups = lookups["plots"]
@@ -583,7 +592,8 @@ def expand_mdt_plot_selections(
     expanded = {}
     scorecard_overrides = {}
     for input_name, plots in selections.items():
-        roles = input_lookups.get(input_name, {})
+        section_roles = input_lookups.get(input_name, {})
+        roles = {**shared_roles.get(input_name, {}), **section_roles} if isinstance(section_roles, dict) else section_roles
         if (
             not isinstance(roles, dict)
             or (
@@ -1982,6 +1992,29 @@ class ConfigGenerator:
 
                 task_config = {}
                 configured_lookups = deepcopy(task_definition.get("variable_lookups", {}))
+                shared_roles = {}
+                if isinstance(configured_lookups, dict):
+                    shared_roles = configured_lookups.pop("inputs", {})
+                    if not isinstance(shared_roles, dict):
+                        raise ValueError(f"Task '{task_name}': variable_lookups.inputs must be a mapping.")
+                    for input_name, roles in shared_roles.items():
+                        if not any(
+                            isinstance(group_names.get(section), list)
+                            and input_name in group_names[section]
+                            for section in ("pairing", "reductions", "combine")
+                        ):
+                            raise ValueError(
+                                f"Task '{task_name}': shared lookup input {input_name!r} is not selected."
+                            )
+                        if (
+                            not isinstance(roles, dict)
+                            or set(roles) != {"observation", "model"}
+                            or not all(isinstance(value, str) and value.strip() for value in roles.values())
+                        ):
+                            raise ValueError(
+                                f"Task '{task_name}': shared lookup input {input_name!r} "
+                                "requires observation and model names."
+                            )
                 assignment_keys: dict[str, dict[tuple[str, str], str]] = {}
                 display_names: dict[str, dict[str, str]] = {}
                 selected_names: dict[str, set[str]] = {}
@@ -2120,7 +2153,7 @@ class ConfigGenerator:
                                     for plot, variables in plots.items() if plot in statsmaps
                                 }
                                 scorecard_overrides = expand_mdt_plot_selections(
-                                    plot_selections, configured_lookups, task_name, scorecards,
+                                    plot_selections, configured_lookups, task_name, scorecards, shared_roles,
                                 )
                             names = list(dict.fromkeys(name for _, name in assignments))
                     if not isinstance(names, list) or not all(
@@ -2136,7 +2169,7 @@ class ConfigGenerator:
                         )
                     if section == "statistics" and assignments is not None:
                         assignments = expand_mdt_statistics_selections(
-                            assignments, configured_lookups, source, task_name,
+                            assignments, configured_lookups, source, task_name, shared_roles,
                         )
                         names = list(dict.fromkeys(name for _, name in assignments))
                     missing = [name for name in names if name not in source]
@@ -2207,6 +2240,7 @@ class ConfigGenerator:
                             start_dt = start_date_str
                         resolution_context["hh"] = start_dt.strftime("%H")
 
+                shared_roles = resolve_config_references(shared_roles, resolution_context)
                 variable_lookups = resolve_config_references(
                     configured_lookups,
                     resolution_context,
@@ -2219,7 +2253,7 @@ class ConfigGenerator:
                 expanded_names = {
                     section: expand_mdt_variable_lookups(
                         task_config, variable_lookups, section, task_name,
-                        display_names.setdefault(section, {}),
+                        display_names.setdefault(section, {}), shared_roles,
                     )
                     for section in ("statistics", "plots")
                 }

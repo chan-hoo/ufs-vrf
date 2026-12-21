@@ -4,7 +4,7 @@ app:
   forecast_type: gcafs_gefs
   platform: gaea-c6
   run_type: ctest
- # truth_obs_model: aeronet
+#  truth_obs_model: null
   workflow_manager: None
 nco_vars:
   COMINgcafs: '{{ HOMEufsvrf }}/fix/data_{{ app.platform }}/ctest/gcafs/forecast'
@@ -56,17 +56,15 @@ tasks:
           bias_maps: [temperature_2m]
           rmse_map: [temperature_2m, u_wind_10m]
     variable_lookups: # variables can be found in config_mdt_var.yaml
-      statistics:
+      inputs:
         pair_met_multi: {observation: ghcnh, model: "{{ app.forecast_type }}"}
         pair_aer_multi: {observation: openaq, model: "{{ app.forecast_type }}"}
+        pair_era5_grid: {observation: era5, model: "{{ app.forecast_type }}"}
+      statistics:
         pair_era5_grid:
-          observation: era5
-          model: "{{ app.forecast_type }}"
           kwargs: {dim: ["time"]}
       plots:
         pair_met_multi:
-          observation: ghcnh
-          model: "{{ app.forecast_type }}"
           kwargs:
             ridge_error: {title: "GCAFS/GEFS vs GHCNH error by region"}
             taylor: {label1: GHCNH}
@@ -76,13 +74,9 @@ tasks:
               temperature_2m: {x_range: [-12.0, 12.0], cmap: coolwarm}
               wind_10m: {x_range: [-8.0, 8.0], cmap: viridis}
         pair_aer_multi:
-          observation: openaq
-          model: "{{ app.forecast_type }}"
           kwargs:
             scatter: {title: "GCAFS/GEFS vs OPENAQ {{ variable | upper }}"}
         pair_era5_grid:
-          observation: era5
-          model: "{{ app.forecast_type }}"
           kwargs:
             bias_maps: {title: "GCAFS vs ERA5 Bias"}
     hpc:

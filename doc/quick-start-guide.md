@@ -178,12 +178,10 @@ tasks:
           spatial: [temperature_2m, dewpoint]
           scatter: [wind_10m]
     variable_lookups:
-      statistics:
+      inputs:
         pair_gcafs_ghcnh: {observation: ghcnh, model: gcafs}
       plots:
         pair_gcafs_ghcnh:
-          observation: ghcnh
-          model: gcafs
           kwargs:
             spatial: {lon_coord: longitude, lat_coord: latitude}
 ```
@@ -266,8 +264,8 @@ its title.
 Plots of type `statsmap` likewise use statistics for the same input and
 selected variables, but generate one map per variable. Select each variable
 under `statistics` as well, and use a `dim` reduction that preserves the
-spatial dimensions. The plot lookup for that input supplies its observation
-and model names, just as for other per-variable plots.
+spatial dimensions. The shared input lookup supplies its observation and model
+names, just as for other per-variable plots.
 
 For multiple inputs, select variables and supply observation/model names for
 each input:
@@ -285,13 +283,16 @@ groups:
       spatial: [aod_550]
       scatter: [aod_551]
 variable_lookups:
-  statistics:
-    pair_gefs_aeronet: {observation: aeronet, model: gefs}
-    pair_gcafs_aeronet: {observation: aeronet, model: gcafs}
-  plots:
+  inputs:
     pair_gefs_aeronet: {observation: aeronet, model: gefs}
     pair_gcafs_aeronet: {observation: aeronet, model: gcafs}
 ```
+
+Define observation and model once per selected input under `inputs`. Optional
+`statistics` and `plots` entries can provide section-specific `kwargs`,
+`variable_kwargs`, or observation/model overrides; section values take
+precedence over the shared values. Existing section-specific lookups remain
+supported.
 
 Input-assigned plot entries are named `<plot>_<input>`, omitting an initial
 `pair_` from the input. Multiple variables add `_<variable>` to that name.

@@ -100,7 +100,7 @@ temperature_2m:
   regions: [WNA, ENA, MED, EAS, WAF, SAS]
   metrics: [rmse, mb, mae, mse, mape, ioa_m, fac2, r2, d1, e1, ac]
   gcafs: TMP
-  gcafs_gefs: temperature
+  gcafs_gefs: TMP
   gefs: TMP
   gfs: TMP_2maboveground
   ghcnh: temperature
