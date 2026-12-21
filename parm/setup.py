@@ -690,7 +690,9 @@ def resolve_mdt_variables(
             kwargs = item.get("kwargs")
             if not isinstance(kwargs, dict):
                 raise ValueError(f"{context}: variable_lookup requires a kwargs mapping.")
-            if "regions" in item and item["regions"] is None:
+            has_region_mask = "region_mask" in item or "region_mask" in kwargs
+            should_resolve_regions = section != "plots" or item.get("type") != "radar" or has_region_mask
+            if "regions" in item and item["regions"] is None and should_resolve_regions:
                 regions = kwargs.get("regions")
                 if regions is None:
                     regions = mapping.get("regions")
@@ -776,6 +778,22 @@ def resolve_mdt_variables(
                     values[0]: column_entries[0],
                     values[1]: column_entries[1],
                 }
+
+    for item in task_config.get("plots", {}).values():
+        if not isinstance(item, dict) or item.get("type") != "radar":
+            continue
+        kwargs = item.get("kwargs")
+        has_region_mask = "region_mask" in item or (
+            isinstance(kwargs, dict) and "region_mask" in kwargs
+        )
+        if has_region_mask:
+            continue
+        item.pop("regions", None)
+        if isinstance(kwargs, dict):
+            kwargs.pop("regions", None)
+            savename = kwargs.get("savename")
+            if isinstance(savename, str):
+                kwargs["savename"] = savename.replace("_{region}", "").replace("{region}", "")
 
     for section, fields in (
         ("statistics", ("obs_var", "mod_var")),

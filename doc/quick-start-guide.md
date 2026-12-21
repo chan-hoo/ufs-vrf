@@ -214,7 +214,10 @@ warm-event performance and radar plots, setup fills null `regions` and
 `kwargs.regions` takes precedence.
 For radar plots, it fills null `kwargs.metrics` from the variable's metrics,
 omitting unsupported radar metrics with a warning. A non-null plot setting is
-preserved. Regional plots require their input pairing to carry the chosen mask.
+preserved. Regional radar filtering is enabled only when the radar template
+defines `region_mask` (at task level or in `kwargs`); otherwise setup ignores
+its region selections and removes `{region}` from the output filename.
+Regional plots require their input pairing to carry the chosen mask.
 
 For gridded statistics, set `kwargs` on an input's statistics lookup to apply
 options to all its selected variables. For example, reducing only over time

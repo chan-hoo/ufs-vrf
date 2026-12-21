@@ -2210,6 +2210,46 @@ class MDTSetupTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "no supported radar metrics"):
             self.generate(base, script_dir=self.directory)
 
+    def test_radar_without_template_region_mask_disables_regional_selection(self):
+        variables_path = self.directory / "config_mdt_var.yaml"
+        radar = {
+            "type": "radar",
+            "regions": ["WNA"],
+            "kwargs": {
+                "obs_var": None,
+                "mod_var": None,
+                "regions": ["MED"],
+                "metrics": ["R", "RMSE"],
+                "savename": "radar_{region}.png",
+            },
+        }
+        masked_radar = deepcopy(radar)
+        masked_radar["region_mask"] = None
+        task_config = {"plots": {"radar": radar}}
+        lookups = {"plots": {"radar": {
+            "variable": "temperature_2m",
+            "observation": "ghcnh",
+            "model": "gcafs",
+        }}}
+
+        setup.resolve_mdt_variables(task_config, lookups, variables_path, "analysis")
+
+        resolved = task_config["plots"]["radar"]
+        self.assertNotIn("regions", resolved)
+        self.assertNotIn("regions", resolved["kwargs"])
+        self.assertEqual(resolved["kwargs"]["metrics"], ["R", "RMSE"])
+        self.assertEqual(resolved["kwargs"]["obs_var"], "temperature")
+        self.assertEqual(resolved["kwargs"]["mod_var"], "TMP")
+        self.assertEqual(resolved["kwargs"]["savename"], "radar.png")
+
+        masked_task = {"plots": {"radar": masked_radar}}
+        setup.resolve_mdt_variables(masked_task, lookups, variables_path, "analysis")
+        masked = masked_task["plots"]["radar"]
+        self.assertEqual(masked["region_mask"], "ipcc_ar6")
+        self.assertEqual(masked["regions"], ["WNA"])
+        self.assertEqual(masked["kwargs"]["metrics"], ["R", "RMSE"])
+        self.assertEqual(masked["kwargs"]["savename"], "radar_{region}.png")
+
     def test_bias_map_mask_override_and_missing_mapping(self):
         base = deepcopy(self.base)
         base["task_list"] = ["mdt_analysis"]

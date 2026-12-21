@@ -477,12 +477,11 @@ plots:
   radar:
     input: null
     type: "radar"
-    region_mask: null
-    regions: null
+    regions: ["WNA", "ENA", "MED", "EAS", "WAF", "SAS", "SEA", "SAH", "NWS", "NES", "ESAF", "SEAF"]
     kwargs:
       obs_var: null
       mod_var: null
-      metrics: null
+      metrics: ["R", "NMB", "NME", "RMSE", "MAE", "d1", "E1"]
       savename: '{{ pair_name }}_{{ group_key }}{{ variable_suffix }}_{region}.png'
   ridge_error:
     input: null
