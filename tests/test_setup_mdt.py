@@ -45,10 +45,13 @@ class MDTSetupTests(unittest.TestCase):
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
         self.directory = Path(self.temp.name)
-        with (ROOT / "parm" / "config_base.yaml").open() as stream:
+        with (ROOT / "parm" / "config_samples" / "config_base_mdt_gcafs_multi_ctest.yaml").open() as stream:
             self.experiment_base = yaml.safe_load(stream)
         self.base = deepcopy(self.experiment_base)
-        self.base["app"].update(forecast_type="gcafs", truth_obs_model="aeronet", platform="gaea-c6")
+        self.base["app"].update(
+            forecast_type="gcafs", truth_obs_model="aeronet", platform="gaea-c6",
+            workflow_manager=None,
+        )
         data = ["gcafs_met", "gefs_ctrl", "ghcnh_obs"]
         self.base["tasks"]["mdt_prep"]["groups"] = {"data": data}
         self.base["tasks"]["mdt_analysis"]["groups"] = {
@@ -100,6 +103,19 @@ class MDTSetupTests(unittest.TestCase):
         ):
             generator.generate()
         return generator
+
+    def test_default_mdt_configuration_generates_selected_inputs(self):
+        base = yaml.safe_load((ROOT / "parm" / "config_base.yaml").read_text())
+        self.generate(base)
+        for task in ("mdt_prep", "mdt_analysis"):
+            with self.subTest(task=task):
+                output = yaml.safe_load((self.directory / f"config_{task}.yaml").read_text())
+                groups = base["tasks"][task]["groups"]
+                self.assertEqual(set(output["data"]), set(groups["data"]))
+                for pairing in output.get("pairing", {}).values():
+                    inputs = list(pairing.get("sources", []))
+                    inputs += [pairing[key] for key in ("source", "target") if key in pairing]
+                    self.assertTrue(set(inputs) <= set(output["data"]))
 
     def test_gefs_job_cards_export_gefs_comin_and_allow_remote_input(self):
         base = deepcopy(self.base)
@@ -385,6 +401,10 @@ class MDTSetupTests(unittest.TestCase):
                     (self.directory / f"config_{task}.yaml").read_text()
                 )
                 self.assertEqual(output["data"]["ndbc_obs"]["options"]["years"], [2025, 2026])
+                self.assertIs(
+                    output["data"]["ndbc_obs"]["options"]["realtime"],
+                    self.mdt["data"]["ndbc_obs"]["options"]["realtime"],
+                )
 
     def test_mdt_years_follow_selected_cycles_and_preserve_explicit_values(self):
         config = {"data": {
@@ -465,6 +485,7 @@ class MDTSetupTests(unittest.TestCase):
     def test_prep_summary_resolves_pair_second(self):
         mdt = deepcopy(self.mdt)
         mdt["prep"]["summary_file"] = "prep_summary_{{ pair_second | lower }}.json"
+        del mdt["pairing"]["pair_gw_surfrad"]
         (self.directory / "config_mdt.yaml").write_text(yaml.safe_dump(mdt))
         for data, expected in (
             (["gcafs_met", "era5_obs"], "prep_summary_grid.json"),
