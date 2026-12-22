@@ -813,8 +813,10 @@ class MDTSetupTests(unittest.TestCase):
 
         del variables["temperature_2m"]["regions"]
         path.write_text(yaml.safe_dump(variables))
-        base["tasks"]["mdt_analysis"]["variable_lookups"]["statistics"]["pair_gcafs_ghcnh"]["variable_kwargs"] = {
-            "temperature_2m": {"regions": ["MED"]},
+        base["tasks"]["mdt_analysis"]["variable_lookups"]["statistics"] = {
+            "pair_gcafs_ghcnh": {
+                "variable_kwargs": {"temperature_2m": {"regions": ["MED"]}},
+            },
         }
         self.generate(base, script_dir=self.directory)
         stats = yaml.safe_load((self.directory / "config_mdt_analysis.yaml").read_text())["statistics"]

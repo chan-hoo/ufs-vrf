@@ -42,12 +42,10 @@ tasks:
           spatial: [temperature_2m]
           scatter: [wind_10m]
     variable_lookups:
-      statistics:
+      inputs:
         pair_gcafs_ghcnh: {observation: "{{ app.truth_obs_model | lower }}", model: "{{ app.forecast_type }}"}
       plots:
         pair_gcafs_ghcnh:
-          observation: "{{ app.truth_obs_model | lower }}"
-          model: "{{ app.forecast_type }}"
           kwargs:
             spatial:
               resolution: "50m"  # Choose "10m", "50m", or "110m".

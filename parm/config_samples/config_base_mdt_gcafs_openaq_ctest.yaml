@@ -43,12 +43,10 @@ tasks:
           scatter: [pm25]
           timeseries_bias: [pm25]
     variable_lookups: # variables can be found in config_mdt_var.yaml
-      statistics:
+      inputs:
         pair_gcafs_openaq: {observation: "{{ app.truth_obs_model | lower }}", model: "{{ app.forecast_type }}"}
       plots:
         pair_gcafs_openaq:
-          observation: "{{ app.truth_obs_model | lower }}"
-          model: "{{ app.forecast_type }}"
           kwargs:
             timeseries_bias: {freq: "3h"}
     hpc:
