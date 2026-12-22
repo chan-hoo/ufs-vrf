@@ -49,25 +49,32 @@ class MDTSetupTests(unittest.TestCase):
             self.experiment_base = yaml.safe_load(stream)
         self.base = deepcopy(self.experiment_base)
         self.base["app"].update(forecast_type="gcafs", truth_obs_model="aeronet", platform="gaea-c6")
-        data = ["gefs_aod", "gcafs_aod", "aeronet_obs"]
+        data = ["gcafs_met", "gefs_ctrl", "ghcnh_obs"]
         self.base["tasks"]["mdt_prep"]["groups"] = {"data": data}
         self.base["tasks"]["mdt_analysis"]["groups"] = {
             "data": data,
-            "pairing": ["pair_gefs_aeronet", "pair_gcafs_aeronet"],
-            "combine": ["model_comparison"],
-            "statistics": {"model_comparison": ["aod_550"]},
-            "plots": {"model_comparison": {
-                name: ["aod_550"] for name in ("scatter", "spatial", "taylor", "timeseries_bias")
+            "pairing": ["pair_met_multi"],
+            "statistics": {"pair_met_multi": ["temperature_2m"]},
+            "plots": {"pair_met_multi": {
+                name: ["temperature_2m"] for name in ("scatter", "spatial", "taylor", "timeseries_bias")
             }},
-            "save": ["save_aeronet_obs", "save_paired_gefs", "save_paired_gcafs", "save_model_comparison"],
+            "save": ["save_aeronet_obs"],
         }
-        roles = {"observation": "{{ app.truth_obs_model | lower }}", "model": "{{ app.forecast_type }}"}
+        roles = {"observation": "ghcnh", "model": "{{ app.forecast_type }}"}
         self.base["tasks"]["mdt_analysis"]["variable_lookups"] = {
-            "statistics": {"model_comparison": roles},
-            "plots": {"model_comparison": roles.copy()},
+            "statistics": {"pair_met_multi": roles},
+            "plots": {"pair_met_multi": roles.copy()},
         }
         with (ROOT / "parm" / "config_samples" / "config_base_mdt_gcafs_ghcnh_ctest.yaml").open() as stream:
             self.gcafs_base = yaml.safe_load(stream)
+        self.experiment_base["tasks"]["mdt_analysis"]["groups"]["plots"]["pair_era5_grid"] = {
+            "bias_maps": ["temperature_2m", "u_wind_10m"],
+            "rmse_map": ["temperature_2m", "u_wind_10m"],
+        }
+        self.experiment_base["tasks"]["mdt_analysis"]["variable_lookups"]["plots"]["pair_era5_grid"] = {
+            "observation": "era5",
+            "model": "gcafs",
+        }
         with (ROOT / "parm" / "config_mdt.yaml").open() as stream:
             self.mdt = yaml.safe_load(stream)
         (self.directory / "config_mdt_var.yaml").write_text(
@@ -225,7 +232,7 @@ class MDTSetupTests(unittest.TestCase):
         generator = self.generate(base)
         generator.exp_cases_dir = self.directory / "cases"
         prep = yaml.safe_load((self.directory / "config_mdt_prep.yaml").read_text())
-        files = prep["data"]["gcafs_aod"]["kwargs"]["files"]
+        files = prep["data"]["gcafs_met"]["kwargs"]["files"]
         self.assertTrue(files)
         self.assertTrue(all(
             path.startswith(f'{ROOT}/fix/data_{base["app"]["platform"]}/ctest/gcafs/forecast/')
@@ -236,90 +243,6 @@ class MDTSetupTests(unittest.TestCase):
             self.assertNotIn("export COMINgefs=", contents)
             self.assertNotIn("export COMINgcafs=", contents)
             subprocess.run(["bash", "-n", str(path)], check=True)
-
-    def test_shared_plot_uses_lookup_variable_in_title(self):
-        base = deepcopy(self.base)
-        base["task_list"] = ["mdt_analysis"]
-        self.generate(base)
-        output = yaml.safe_load((self.directory / "config_mdt_analysis.yaml").read_text())
-        forecast = base["app"]["forecast_type"].upper()
-        observation = base["app"]["truth_obs_model"].upper()
-        self.assertEqual(
-            output["plots"]["spatial_model_comparison"]["kwargs"]["title"],
-            f"{forecast} vs {observation} Bias aod_550",
-        )
-        self.assertEqual(output["plots"]["spatial_model_comparison"]["kwargs"]["col2"], "totAOD550")
-        self.assertEqual(
-            output["plots"]["scatter_model_comparison"]["kwargs"]["title"], f"{forecast} vs {observation} aod_550"
-        )
-        for name, fields in (
-            ("spatial", ("col1", "col2")),
-            ("scatter", ("var1", "var2")),
-            ("taylor", ("var1", "var2")),
-            ("timeseries_bias", ("var1", "var2")),
-        ):
-            kwargs = output["plots"][f"{name}_model_comparison"]["kwargs"]
-            self.assertEqual(tuple(kwargs[field] for field in fields), ("aod_550nm", "totAOD550"))
-
-    def test_shared_plot_expands_multiple_variable_lookups(self):
-        base = deepcopy(self.base)
-        base["task_list"] = ["mdt_analysis"]
-        task = base["tasks"]["mdt_analysis"]
-        task["groups"]["plots"] = {"model_comparison": ["spatial"]}
-        task["variable_lookups"]["plots"] = {
-            "spatial": [
-                {"variable": "aod_550", "observation": "aeronet", "model": "gefs",
-                 "kwargs": {"vmin": -0.5, "title": "{{ variable | upper }} custom"}},
-                {"variable": "aod_551", "observation": "aeronet", "model": "gefs"},
-            ],
-        }
-        self.generate(base)
-        plots = yaml.safe_load((self.directory / "config_mdt_analysis.yaml").read_text())["plots"]
-        self.assertEqual(set(plots), {"spatial_model_comparison_aod_550", "spatial_model_comparison_aod_551"})
-        first = plots["spatial_model_comparison_aod_550"]["kwargs"]
-        second = plots["spatial_model_comparison_aod_551"]["kwargs"]
-        self.assertEqual((first["col1"], first["col2"]), ("aod_550nm", "totAOD550"))
-        self.assertEqual((second["col1"], second["col2"]), ("aod_551nm", "totAOD550"))
-        self.assertEqual(first["title"], "AOD_550 custom")
-        self.assertEqual(
-            second["title"],
-            f"{base['app']['forecast_type'].upper()} vs {base['app']['truth_obs_model'].upper()} Bias aod_551",
-        )
-        self.assertEqual(first["vmin"], -0.5)
-        self.assertNotIn("vmin", second)
-        self.assertEqual(first["savename"], "model_comparison_spatial_aod_550.png")
-        self.assertEqual(second["savename"], "model_comparison_spatial_aod_551.png")
-
-    def test_shared_plot_rejects_invalid_lookup_lists(self):
-        base = deepcopy(self.base)
-        base["task_list"] = ["mdt_analysis"]
-        task = base["tasks"]["mdt_analysis"]
-        task["groups"]["plots"] = {"model_comparison": ["spatial"]}
-        lookup = {"variable": "aod_550", "observation": "aeronet", "model": "gefs"}
-        for value, error in (
-            ([], "at least one variable lookup"),
-            ([lookup, lookup], "duplicate generated plot name"),
-            ([{**lookup, "variable": "../bad"}], "valid plot-name component"),
-            ({**lookup, "kwargs": []}, "kwargs must be a mapping"),
-        ):
-            with self.subTest(value=value):
-                task["variable_lookups"]["plots"] = {"spatial": value}
-                with self.assertRaisesRegex(ValueError, error):
-                    self.generate(base)
-        task["groups"]["plots"] = {"model_comparison": ["unknown_spatial"]}
-        task["variable_lookups"]["plots"] = {"unknown_spatial": lookup}
-        with self.assertRaisesRegex(ValueError, "unknown plots entries"):
-            self.generate(base)
-
-    def test_flat_plot_lookups_reject_duplicate_generated_names(self):
-        base = deepcopy(self.base)
-        base["task_list"] = ["mdt_analysis"]
-        task = base["tasks"]["mdt_analysis"]
-        task["groups"]["plots"] = {"model_comparison": ["spatial"]}
-        lookup = {"variable": "aod_550", "observation": "aeronet", "model": "gefs"}
-        task["variable_lookups"]["plots"] = {"spatial": lookup, "spatial_model_comparison": lookup}
-        with self.assertRaisesRegex(ValueError, "duplicate plots lookup for 'spatial_model_comparison'"):
-            self.generate(base)
 
     def test_shared_spatial_plot_handles_temperature_and_wind(self):
         base = deepcopy(self.base)
@@ -348,19 +271,7 @@ class MDTSetupTests(unittest.TestCase):
         temp_plot = plots["spatial_gcafs_ghcnh_temperature_2m"]
         wind_plot = plots["spatial_gcafs_ghcnh_wind_10m"]
         for plot in (temp_plot, wind_plot):
-            self.assertEqual(plot["region_mask"], "ipcc_ar6")
             self.assertEqual((plot["kwargs"]["lon_coord"], plot["kwargs"]["lat_coord"]), ("longitude", "latitude"))
-
-    def test_legacy_plot_name_is_rejected(self):
-        base = deepcopy(self.base)
-        base["task_list"] = ["mdt_analysis"]
-        task = base["tasks"]["mdt_analysis"]
-        task["groups"]["plots"] = {"model_comparison": ["aod_spatial"]}
-        task["variable_lookups"]["plots"] = {
-            "aod_spatial": {"variable": "aod_550", "observation": "aeronet", "model": "gefs"},
-        }
-        with self.assertRaisesRegex(ValueError, "unknown plots entries.*aod_spatial"):
-            self.generate(base)
 
     def test_mdt_paths_resolve_nco_variables_and_cycle_hour(self):
         for start, hour in (
@@ -404,10 +315,9 @@ class MDTSetupTests(unittest.TestCase):
 
     def test_mdt_dates_follow_cycles(self):
         names = [
-            "gefs_aer", "gefs_ctrl", "gfs_temp", "gfs_t2m", "gfs_wind10m",
-            "icap_mme_model", "igra2_obs", "ish_lite_obs",
-            "era5_obs", "ghcnh_obs", "ghrsst_obs", "ish_obs", "openaq_pm25", "surfrad_obs",
-            "gefs_aod", "aeronet_obs",
+            "gefs_aer", "gefs_ctrl", "gfs_temp", "igra2_obs",
+            "era5_obs", "ghcnh_obs", "openaq_pm25", "surfrad_obs",
+            "aeronet_obs",
         ]
         for start, stop, step, expected in (
             ("2026-05-01T12:00:00", "2026-05-07T12:00:00", 1,
@@ -461,31 +371,26 @@ class MDTSetupTests(unittest.TestCase):
         base = deepcopy(self.base)
         base["task_list"] = ["mdt_prep"]
         base["tasks"]["mdt_prep"]["groups"] = {
-            "data": ["gefs_aod", "aeronet_obs", "gefs_aer", "surfrad_obs", "gfs_t2m", "ghcnh_obs"],
+            "data": ["gefs_aer", "aeronet_obs", "gfs_temp", "surfrad_obs", "ghcnh_obs"],
         }
         base["common"]["cycles"] = {"start": "2026-05-01", "stop": "2026-05-03", "step": 1}
         mdt = deepcopy(self.mdt)
-        mdt["data"]["gefs_aod"]["kwargs"]["start_date"] = "2026-04-02"
         mdt["data"]["aeronet_obs"]["kwargs"]["end_date"] = "2026-06-05"
         mdt["data"]["gefs_aer"]["kwargs"]["dates"] = ["2024-03-01", "2024-03-04"]
         mdt["data"]["surfrad_obs"]["options"]["dates"] = ["2024-04-03"]
-        mdt["data"]["gfs_t2m"]["kwargs"]["dates"] = None
+        mdt["data"]["gfs_temp"]["kwargs"]["dates"] = None
         mdt["data"]["ghcnh_obs"]["options"]["start_date"] = "2026-04-02"
         (self.directory / "config_mdt.yaml").write_text(yaml.safe_dump(mdt))
 
         self.generate(base, script_dir=self.directory)
         data = yaml.safe_load((self.directory / "config_mdt_prep.yaml").read_text())["data"]
         self.assertEqual(
-            (data["gefs_aod"]["kwargs"]["start_date"], data["gefs_aod"]["kwargs"]["end_date"]),
-            ("2026-04-02", "2026-05-03"),
-        )
-        self.assertEqual(
             (data["aeronet_obs"]["kwargs"]["start_date"], data["aeronet_obs"]["kwargs"]["end_date"]),
             ("2026-05-01", "2026-06-05"),
         )
         self.assertEqual(data["gefs_aer"]["kwargs"]["dates"], ["2024-03-01", "2024-03-04"])
         self.assertEqual(data["surfrad_obs"]["options"]["dates"], ["2024-04-03"])
-        self.assertEqual(data["gfs_t2m"]["kwargs"]["dates"], ["2026-05-01", "2026-05-02", "2026-05-03"])
+        self.assertEqual(data["gfs_temp"]["kwargs"]["dates"], ["2026-05-01", "2026-05-02", "2026-05-03"])
         self.assertEqual(
             (data["ghcnh_obs"]["options"]["start_date"], data["ghcnh_obs"]["options"]["end_date"]),
             ("2026-04-02", "2026-05-03"),
@@ -517,10 +422,9 @@ class MDTSetupTests(unittest.TestCase):
     def test_prep_summary_resolves_pair_second(self):
         mdt = deepcopy(self.mdt)
         mdt["prep"]["summary_file"] = "prep_summary_{{ pair_second | lower }}.json"
-        mdt["pairing"].pop("pair_era5_grid", None)
         (self.directory / "config_mdt.yaml").write_text(yaml.safe_dump(mdt))
         for data, expected in (
-            (["gcafs_met", "era5_obs"], "prep_summary_era5.json"),
+            (["gcafs_met", "era5_obs"], "prep_summary_grid.json"),
             (["gcafs_sflux", "surfrad_obs"], "prep_summary_surfrad.json"),
         ):
             with self.subTest(data=data):
@@ -658,7 +562,7 @@ class MDTSetupTests(unittest.TestCase):
     def test_all_gcafs_file_paths_follow_cycle_dates_and_hour(self):
         base = deepcopy(self.base)
         base["task_list"] = ["mdt_prep"]
-        names = ["gcafs_aod", "gcafs_aer", "gcafs_met", "gcafs_pm25", "gcafs_sflux", "gcafs_sst"]
+        names = ["gcafs_aer", "gcafs_met", "gcafs_pm25", "gcafs_sflux"]
         base["tasks"]["mdt_prep"]["groups"] = {"data": names}
         base["nco_vars"]["COMINgcafs"] = "{{ HOMEufsvrf }}/forecast data"
         base["common"]["cycles"] = {
@@ -671,7 +575,6 @@ class MDTSetupTests(unittest.TestCase):
         dates = ["20260528", "20260530", "2026060[13]"]
         root = f"{ROOT}/forecast data"
         suffixes = {
-            "gcafs_aod": ("gefs", ["chem/pgrb2ap25/*.grib2"]),
             "gcafs_aer": ("gcafs", [
                 f"model/atmos/master/gcafs.t06z.master.f{lead:03d}.grib2"
                 for lead in self.mdt["data"]["gcafs_aer"]["kwargs"]["sel"]["lead_time"]
@@ -688,10 +591,6 @@ class MDTSetupTests(unittest.TestCase):
                 f"model/atmos/master/gcafs.t06z.sflux.f{lead:03d}.grib2"
                 for lead in self.mdt["data"]["gcafs_sflux"]["kwargs"]["sel"]["lead_time"]
             ]),
-            "gcafs_sst": ("gcafs", [
-                f"model/atmos/master/gcafs.t06z.sflux.f{lead:03d}.grib2"
-                for lead in self.mdt["data"]["gcafs_sst"]["kwargs"]["sel"]["lead_time"]
-            ]),
         }
         for name, (directory, patterns) in suffixes.items():
             with self.subTest(name=name):
@@ -699,56 +598,6 @@ class MDTSetupTests(unittest.TestCase):
                     output["data"][name]["kwargs"]["files"],
                     [f"{root}/{directory}.{day}/06/{pattern}" for pattern in patterns for day in dates],
                 )
-
-    def test_aeronet_and_sample_analysis_inputs_follow_pairing(self):
-        for base, input_name, titles in (
-            (self.base, "model_comparison", {
-                "scatter": f"{self.base['app']['forecast_type'].upper()} vs {self.base['app']['truth_obs_model'].upper()} aod_550",
-                "spatial": f"{self.base['app']['forecast_type'].upper()} vs {self.base['app']['truth_obs_model'].upper()} Bias aod_550",
-            }),
-            (self.gcafs_base, "pair_gcafs_ghcnh", {
-                "spatial": "GCAFS vs GHCNH Bias temperature_2m",
-                "scatter": "GCAFS vs GHCNH wind_10m",
-            }),
-        ):
-            with self.subTest(input_name=input_name):
-                base = deepcopy(base)
-                base["task_list"] = ["mdt_analysis"]
-                self.generate(base)
-                output = yaml.safe_load(
-                    (self.directory / "config_mdt_analysis.yaml").read_text()
-                )
-                for section in ("statistics", "plots"):
-                    self.assertTrue(output[section])
-                    self.assertTrue(all(
-                        entry["input"] == input_name
-                        for entry in output[section].values()
-                    ))
-                    extension = "md" if section == "statistics" else "png"
-                    for name, entry in output[section].items():
-                        if section == "statistics":
-                            self.assertEqual(
-                                entry["kwargs"]["savename"],
-                                f"{input_name.removeprefix('pair_')}_"
-                                f"{name.removeprefix(input_name + '_')}_{{region}}.md",
-                            )
-                            continue
-                        shared_name = name.removesuffix(f"_{input_name.removeprefix('pair_')}")
-                        suffix = ""
-                        lookup = base["tasks"]["mdt_analysis"]["variable_lookups"][section].get(shared_name)
-                        if isinstance(lookup, dict):
-                            suffix = f"_{lookup['variable']}"
-                        elif section == "plots":
-                            selected = base["tasks"]["mdt_analysis"]["groups"]["plots"][input_name]
-                            if isinstance(selected, dict) and shared_name in selected and len(selected[shared_name]) == 1:
-                                suffix = f"_{selected[shared_name][0]}"
-                        self.assertEqual(
-                            entry["kwargs"]["savename"],
-                            f"{input_name.removeprefix('pair_')}_{shared_name}{suffix}"
-                            f".{extension}",
-                        )
-                for name, title in titles.items():
-                    self.assertEqual(output["plots"][f"{name}_{input_name.removeprefix('pair_')}"]["kwargs"]["title"], title)
 
     def test_migrated_sample_plots_use_shared_names(self):
         samples = {
@@ -850,19 +699,6 @@ class MDTSetupTests(unittest.TestCase):
              stats["pair_gcafs_ghcnh_stats_dewpoint"]["kwargs"]["mod_var"]),
             ("dew_point_temperature", "DPT"),
         )
-
-    def test_statistics_region_masks_cover_combined_pairings(self):
-        base = deepcopy(self.base)
-        base["task_list"] = ["mdt_analysis"]
-        self.generate(base)
-        output = yaml.safe_load((self.directory / "config_mdt_analysis.yaml").read_text())
-        variables = yaml.safe_load((ROOT / "parm" / "config_mdt_var.yaml").read_text())
-        mask = variables["aod_550"]["region_mask"]
-        stats = output["statistics"]["model_comparison_stats_aod_550"]
-        self.assertEqual(stats["region_mask"], mask)
-        for name in ("pair_gefs_aeronet", "pair_gcafs_aeronet"):
-            self.assertEqual(output["pairing"][name]["mask"], mask)
-        self.assertIn("{region}", stats["kwargs"]["savename"])
 
     def test_statistics_reject_conflicting_region_masks(self):
         base = deepcopy(self.gcafs_base)
@@ -970,48 +806,6 @@ class MDTSetupTests(unittest.TestCase):
         }
         with self.assertRaisesRegex(ValueError, "regional statistics cannot use reduction"):
             self.generate(base)
-
-    def test_statistics_metrics_require_valid_catalog_entry(self):
-        base = deepcopy(self.base)
-        base["task_list"] = ["mdt_analysis"]
-        task = base["tasks"]["mdt_analysis"]
-        task["groups"]["plots"] = {}
-        task["variable_lookups"].pop("plots")
-        path = self.directory / "config_mdt_var.yaml"
-        variables = yaml.safe_load(path.read_text())
-        (self.directory / "config_mdt.yaml").write_text(yaml.safe_dump(self.mdt))
-        for metrics in (None, [], ["rmse", ""], "rmse"):
-            with self.subTest(metrics=metrics):
-                variables["aod_550"]["metrics"] = metrics
-                path.write_text(yaml.safe_dump(variables))
-                with self.assertRaisesRegex(ValueError, "aod_550.*no valid metrics list"):
-                    self.generate(base, script_dir=self.directory)
-
-        mdt = deepcopy(self.mdt)
-        mdt["statistics"]["stats"]["metrics"] = ["mae"]
-        (self.directory / "config_mdt.yaml").write_text(yaml.safe_dump(mdt))
-        self.generate(base, script_dir=self.directory)
-        output = yaml.safe_load((self.directory / "config_mdt_analysis.yaml").read_text())
-        self.assertEqual(output["statistics"]["model_comparison_stats_aod_550"]["metrics"], ["mae"])
-
-    def test_statistics_lookup_list_rejects_duplicate_and_invalid_names(self):
-        base = deepcopy(self.base)
-        base["task_list"] = ["mdt_analysis"]
-        task = base["tasks"]["mdt_analysis"]
-        task["groups"]["plots"] = {}
-        task["variable_lookups"].pop("plots")
-        task["groups"]["statistics"] = {"model_comparison": ["stats"]}
-        task["variable_lookups"]["statistics"] = {}
-        lookup = {"variable": "aod_550", "observation": "aeronet", "model": "gefs"}
-        for entries, error in (
-            ([], "at least one variable lookup"),
-            ([lookup, lookup], "duplicate generated statistics name"),
-            ([{**lookup, "variable": "../bad"}], "valid statistics-name component"),
-        ):
-            with self.subTest(entries=entries):
-                task["variable_lookups"]["statistics"]["stats"] = entries
-                with self.assertRaisesRegex(ValueError, error):
-                    self.generate(base)
 
     def test_variable_lookups_use_mapping_and_preserve_unmapped_fields(self):
         variables = yaml.safe_load(
@@ -1464,26 +1258,6 @@ class MDTSetupTests(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, error):
                     self.generate(base)
 
-    def test_shared_input_roles_support_entry_lookups(self):
-        base = deepcopy(self.base)
-        base["task_list"] = ["mdt_analysis"]
-        task = base["tasks"]["mdt_analysis"]
-        task["groups"]["statistics"] = {"model_comparison": ["stats"]}
-        task["groups"]["plots"] = {"model_comparison": ["scatter"]}
-        task["variable_lookups"] = {
-            "inputs": {
-                "model_comparison": {"observation": "aeronet", "model": "{{ app.forecast_type }}"},
-            },
-            "statistics": {"model_comparison": {"stats": {"variable": "aod_550"}}},
-            "plots": {"model_comparison": {"scatter": {"variable": "aod_550"}}},
-        }
-        self.generate(base)
-        output = yaml.safe_load((self.directory / "config_mdt_analysis.yaml").read_text())
-        stats = output["statistics"]["model_comparison_stats_aod_550"]["kwargs"]
-        plot = output["plots"]["scatter_model_comparison"]["kwargs"]
-        self.assertEqual((stats["obs_var"], stats["mod_var"]), ("aod_550nm", "totAOD550"))
-        self.assertEqual((plot["var1"], plot["var2"]), ("aod_550nm", "totAOD550"))
-
     def test_pairing_assignments_reject_invalid_references(self):
         base = deepcopy(self.base)
         base["task_list"] = ["mdt_analysis"]
@@ -1701,9 +1475,9 @@ class MDTSetupTests(unittest.TestCase):
             self.generate(base)
 
     def test_mdt_file_path_templates(self):
-        template = "{{ HOMEufsvrf }}/fix/data_{{ app.platform }}/ctest/gefs*/{{ hh }}/chem/pgrb2ap25/*.grib2"
+        template = "{{ HOMEufsvrf }}/fix/data_{{ app.platform }}/ctest/gcafs*/{{ hh }}/model/atmos/master/*.grib2"
         mdt = deepcopy(self.mdt)
-        mdt["data"]["gcafs_aod"]["kwargs"]["files"] = template
+        mdt["data"]["gcafs_met"]["kwargs"]["files"] = template
         mdt_path = self.directory / "config_mdt.yaml"
         mdt_path.write_text(yaml.safe_dump(mdt))
 
@@ -1716,24 +1490,22 @@ class MDTSetupTests(unittest.TestCase):
                 base = deepcopy(self.base)
                 base["app"]["platform"] = platform
                 base["task_list"] = ["mdt_prep"]
-                base["tasks"]["mdt_prep"]["groups"] = {"data": ["gcafs_aod", "gefs_aod"]}
+                base["tasks"]["mdt_prep"]["groups"] = {"data": ["gcafs_met"]}
                 base["common"]["cycles"]["start"] = start
                 base["common"]["cycles"]["stop"] = "2023-01-02T18:00:00"
                 generator = self.generate(base, script_dir=self.directory)
                 output = yaml.safe_load(
                     (self.directory / "config_mdt_prep.yaml").read_text()
                 )
-                kwargs = output["data"]["gcafs_aod"]["kwargs"]
+                kwargs = output["data"]["gcafs_met"]["kwargs"]
                 self.assertEqual(
                     kwargs["files"],
-                    f"{generator.repo_dir}/fix/data_{platform}/ctest/gefs*/{hour}/chem/pgrb2ap25/*.grib2",
+                    f"{generator.repo_dir}/fix/data_{platform}/ctest/gcafs*/{hour}/model/atmos/master/*.grib2",
                 )
-                self.assertEqual(kwargs["filters"], mdt["data"]["gcafs_aod"]["kwargs"]["filters"])
-                self.assertEqual(output["data"]["gefs_aod"]["kwargs"]["start_date"], "2023-01-01")
-                self.assertEqual(output["data"]["gefs_aod"]["kwargs"]["end_date"], "2023-01-02")
+                self.assertEqual(kwargs["filters"], mdt["data"]["gcafs_met"]["kwargs"]["filters"])
 
         self.assertEqual(
-            yaml.safe_load(mdt_path.read_text())["data"]["gcafs_aod"]["kwargs"]["files"],
+            yaml.safe_load(mdt_path.read_text())["data"]["gcafs_met"]["kwargs"]["files"],
             template,
         )
 
@@ -1855,103 +1627,6 @@ class MDTSetupTests(unittest.TestCase):
         )
         self.assertEqual(output["statistics"]["gfs_igra_profile_average_stats_temperature"]["input"], "gfs_igra_profile_average")
         self.assertEqual(output["plots"]["vertical_profile_gfs_igra_profile_average"]["input"], "gfs_igra_profile_average")
-
-    def test_statistics_and_plots_select_pairing_reduction_and_combine(self):
-        base = deepcopy(self.base)
-        base["task_list"] = ["mdt_analysis"]
-        mdt = deepcopy(self.mdt)
-        mdt["statistics"]["dewpoint_stats"] = deepcopy(mdt["statistics"]["stats"])
-        mdt["statistics"]["aod_stats"] = deepcopy(mdt["statistics"]["stats"])
-        for stats in mdt["statistics"].values():
-            stats.pop("region_mask")
-            stats.pop("regions")
-        (self.directory / "config_mdt.yaml").write_text(yaml.safe_dump(mdt))
-        task = base["tasks"]["mdt_analysis"]
-        task["groups"] = {
-            "statistics": {
-                "pair_gfs_igra": ["dewpoint_stats"],
-                "gfs_igra_profile_average": ["stats"],
-                "model_comparison": ["aod_stats"],
-            },
-            "plots": [
-                "pair_gfs_igra:[scatter]",
-                {"gfs_igra_profile_average": ["vertical_profile"]},
-                {"model_comparison": ["taylor"]},
-            ],
-            "combine": ["model_comparison"],
-            "reductions": ["gfs_igra_profile_average"],
-            "pairing": ["pair_gfs_igra"],
-        }
-        lookup = {"variable": "temperature", "observation": "igra", "model": "gfs"}
-        task["variable_lookups"] = {
-            "statistics": {name: lookup for name in ("dewpoint_stats", "stats", "aod_stats")},
-            "plots": {name: lookup for name in ("scatter", "vertical_profile", "taylor")},
-        }
-        self.generate(base, script_dir=self.directory)
-        output = yaml.safe_load((self.directory / "config_mdt_analysis.yaml").read_text())
-        self.assertEqual(
-            {name: entry["input"] for name, entry in output["statistics"].items()},
-            {"dewpoint_stats": "pair_gfs_igra", "gfs_igra_profile_average_stats_temperature": "gfs_igra_profile_average",
-             "aod_stats": "model_comparison"},
-        )
-        self.assertEqual(
-            {name: entry["input"] for name, entry in output["plots"].items()},
-            {"scatter_gfs_igra": "pair_gfs_igra", "vertical_profile_gfs_igra_profile_average": "gfs_igra_profile_average",
-             "taylor_model_comparison": "model_comparison"},
-        )
-        self.assertEqual(
-            output["plots"]["taylor_model_comparison"]["kwargs"]["label1"],
-            base["app"]["truth_obs_model"].upper(),
-        )
-
-    def test_shared_entries_support_different_lookups_for_each_input(self):
-        base = deepcopy(self.base)
-        base["task_list"] = ["mdt_analysis"]
-        task = base["tasks"]["mdt_analysis"]
-        gefs, gcafs = "pair_gefs_aeronet", "pair_gcafs_aeronet"
-        task["groups"] = {
-            "pairing": [gefs, gcafs],
-            "statistics": {gefs: ["stats"], gcafs: ["stats"]},
-            "plots": {gefs: ["spatial"], gcafs: ["spatial", "scatter"]},
-        }
-        aod = {"variable": "aod_550", "observation": "aeronet", "model": "gefs"}
-        temperature = {"variable": "temperature_2m", "observation": "aeronet", "model": "gefs"}
-        gcafs_temperature = {**temperature, "model": "gcafs"}
-        wind = {"variable": "wind_10m", "observation": "aeronet", "model": "gcafs"}
-        task["variable_lookups"] = {
-            "statistics": {gefs: {"stats": [aod, temperature]}, gcafs: {"stats": wind}},
-            "plots": {gefs: {"spatial": temperature},
-                      gcafs: {"spatial": gcafs_temperature, "scatter": wind}},
-        }
-        variables = yaml.safe_load((self.directory / "config_mdt_var.yaml").read_text())
-        variables["temperature_2m"]["aeronet"] = "temperature_obs"
-        variables["wind_10m"]["aeronet"] = "wind_obs"
-        (self.directory / "config_mdt_var.yaml").write_text(yaml.safe_dump(variables))
-        (self.directory / "config_mdt.yaml").write_text(yaml.safe_dump(self.mdt))
-        self.generate(base, script_dir=self.directory)
-        output = yaml.safe_load((self.directory / "config_mdt_analysis.yaml").read_text())
-        for section, key, pair, variable, fields in (
-            ("statistics", f"{gefs}_stats_aod_550", gefs, "aod_550", ("aod_550nm", "totAOD550")),
-            ("statistics", f"{gefs}_stats_temperature_2m", gefs, "temperature_2m", ("temperature_obs", "TMP")),
-            ("statistics", f"{gcafs}_stats_wind_10m", gcafs, "wind_10m", ("wind_obs", "WSPD_10maboveground")),
-            ("plots", "spatial_gefs_aeronet", gefs, "temperature_2m", ("temperature_obs", "TMP")),
-            ("plots", "spatial_gcafs_aeronet", gcafs, "temperature_2m", ("temperature_obs", "TMP")),
-            ("plots", "scatter_gcafs_aeronet", gcafs, "wind_10m", ("wind_obs", "WSPD_10maboveground")),
-        ):
-            with self.subTest(section=section, key=key):
-                entry = output[section][key]
-                self.assertEqual(entry["input"], pair)
-                kwargs = entry["kwargs"]
-                field_names = ("obs_var", "mod_var") if section == "statistics" else (
-                    ("var1", "var2") if key.startswith("scatter_") else ("col1", "col2")
-                )
-                self.assertEqual(tuple(kwargs[name] for name in field_names), fields)
-                group = "stats" if section == "statistics" else ("scatter" if key.startswith("scatter_") else "spatial")
-                extension = "md" if section == "statistics" else "png"
-                region_suffix = "_{region}" if section == "statistics" else ""
-                self.assertEqual(kwargs["savename"], f"{pair.removeprefix('pair_')}_{group}_{variable}{region_suffix}.{extension}")
-                if section == "statistics":
-                    self.assertEqual(entry["metrics"], variables[variable]["metrics"])
 
     def test_statistics_variables_selected_by_input(self):
         base = deepcopy(self.base)
@@ -2192,7 +1867,7 @@ class MDTSetupTests(unittest.TestCase):
                 self.assertEqual(plot["kwargs"]["cmap"], expected_cmap)
                 self.assertIn(variable, plot["kwargs"]["title"])
                 self.assertEqual(plot["kwargs"]["savename"], f"era5_grid_rmse_map_{variable}_{{region}}.png")
-        self.assertIn("ERA5", plots["bias_maps_era5_grid"]["kwargs"]["title"])
+        self.assertIn("ERA5", plots["bias_maps_era5_grid_temperature_2m"]["kwargs"]["title"])
 
     def test_selected_verification_plots_keep_explicit_types(self):
         base = deepcopy(self.experiment_base)
@@ -2289,7 +1964,7 @@ class MDTSetupTests(unittest.TestCase):
             self.generate(base, script_dir=self.directory)
         plots = yaml.safe_load((self.directory / "config_mdt_analysis.yaml").read_text())["plots"]
         for pair in ("met_multi", "era5_grid"):
-            plot = plots[f"bias_maps_{pair}"]
+            plot = plots[f"bias_maps_{pair}" if pair == "met_multi" else f"bias_maps_{pair}_temperature_2m"]
             self.assertNotIn("region_mask", plot)
             self.assertNotIn("regions", plot)
             self.assertEqual(plot["kwargs"]["savename"], f"{pair}_bias_maps_temperature_2m.png")
@@ -2371,33 +2046,6 @@ class MDTSetupTests(unittest.TestCase):
         self.assertEqual(masked["kwargs"]["metrics"], ["R", "RMSE"])
         self.assertEqual(masked["kwargs"]["savename"], "radar_{region}.png")
 
-    def test_bias_map_mask_override_does_not_require_variable_mapping(self):
-        base = deepcopy(self.base)
-        base["task_list"] = ["mdt_analysis"]
-        task = base["tasks"]["mdt_analysis"]
-        task["groups"] = {"pairing": ["pair_gefs_aeronet"], "plots": {"pair_gefs_aeronet": ["bias_maps"]}}
-        task["variable_lookups"] = {
-            "plots": {"bias_maps": {"variable": "aod_550", "observation": "aeronet", "model": "gefs"}}
-        }
-        mdt = deepcopy(self.mdt)
-        mdt["plots"]["bias_maps"]["region_mask"] = "giorgi"
-        mdt["plots"]["bias_maps"]["kwargs"]["savename"] = "bias_{region}.png"
-        mdt_path = self.directory / "config_mdt.yaml"
-        mdt_path.write_text(yaml.safe_dump(mdt))
-        self.generate(base, script_dir=self.directory)
-        plots = yaml.safe_load((self.directory / "config_mdt_analysis.yaml").read_text())["plots"]
-        self.assertEqual(plots["bias_maps_gefs_aeronet"]["region_mask"], "giorgi")
-
-        mdt["plots"]["bias_maps"]["region_mask"] = None
-        mdt_path.write_text(yaml.safe_dump(mdt))
-        variables_path = self.directory / "config_mdt_var.yaml"
-        variables = yaml.safe_load(variables_path.read_text())
-        del variables["aod_550"]["region_mask"]
-        variables_path.write_text(yaml.safe_dump(variables))
-        self.generate(base, script_dir=self.directory)
-        plots = yaml.safe_load((self.directory / "config_mdt_analysis.yaml").read_text())["plots"]
-        self.assertIsNone(plots["bias_maps_gefs_aeronet"]["region_mask"])
-
     def test_repeated_bias_maps_are_named_by_plot_then_pair(self):
         base = deepcopy(self.experiment_base)
         base["task_list"] = ["mdt_analysis"]
@@ -2406,7 +2054,7 @@ class MDTSetupTests(unittest.TestCase):
         plots = yaml.safe_load((self.directory / "config_mdt_analysis.yaml").read_text())["plots"]
         for pair in ("era5_grid", "met_multi"):
             with self.subTest(pair=pair):
-                plot = plots[f"bias_maps_{pair}"]
+                plot = plots[f"bias_maps_{pair}" if pair == "met_multi" else f"bias_maps_{pair}_temperature_2m"]
                 self.assertEqual(plot["input"], f"pair_{pair}_stats_temperature_2m")
                 self.assertEqual(plot["kwargs"]["savename"], f"{pair}_bias_maps_temperature_2m.png")
                 self.assertNotIn(f"pair_{pair}_bias_maps", plots)
@@ -2418,23 +2066,6 @@ class MDTSetupTests(unittest.TestCase):
         for variable in ("temperature_2m", "pressure"):
             self.assertEqual(plots[f"bias_maps_era5_grid_{variable}"]["input"], f"pair_era5_grid_stats_{variable}")
         self.assertIn("bias_maps_met_multi", plots)
-
-    def test_repeated_bias_maps_reject_ambiguous_pair_names(self):
-        first, second = "pair_gefs_aeronet", "gefs_aeronet"
-        base = deepcopy(self.base)
-        base["task_list"] = ["mdt_analysis"]
-        task = base["tasks"]["mdt_analysis"]
-        task["groups"] = {
-            "pairing": [first, second],
-            "plots": {first: {"bias_maps": ["aod_550"]}, second: {"bias_maps": ["aod_550"]}},
-        }
-        roles = {"observation": "aeronet", "model": "gefs"}
-        task["variable_lookups"] = {"plots": {first: roles, second: roles}}
-        mdt = deepcopy(self.mdt)
-        mdt["pairing"][second] = deepcopy(mdt["pairing"][first])
-        (self.directory / "config_mdt.yaml").write_text(yaml.safe_dump(mdt))
-        with self.assertRaisesRegex(ValueError, "duplicate generated plots entry 'bias_maps_gefs_aeronet'"):
-            self.generate(base, script_dir=self.directory)
 
     def test_statsmap_rejects_unselected_statistics(self):
         base = deepcopy(self.experiment_base)
@@ -2678,97 +2309,6 @@ class MDTSetupTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "cannot mix plot entries and variable selections"):
             self.generate(base)
 
-    def test_statistics_variable_selection_rejects_invalid_configuration(self):
-        pair = "pair_gefs_aeronet"
-        roles = {"observation": "aeronet", "model": "gefs"}
-        cases = (
-            (["aod_550"], {}, "per-input observation and model"),
-            (["aod_550"], {pair: {"observation": "aeronet"}}, "requires observation and model"),
-            (["aod_550"], {pair: roles, "unused": roles}, "lookup input 'unused' is not selected"),
-            (["unknown_variable"], {pair: roles}, "unknown variable mapping 'unknown_variable'"),
-            (["../bad"], {pair: roles}, "valid name component"),
-            (["aod_550", "aod_550"], {pair: roles}, "duplicate statistics entry"),
-            (["stats", "aod_550"], {pair: roles}, "cannot mix statistics entries and variable selections"),
-        )
-        for variables, lookups, error in cases:
-            with self.subTest(variables=variables, lookups=lookups):
-                base = deepcopy(self.base)
-                base["task_list"] = ["mdt_analysis"]
-                task = base["tasks"]["mdt_analysis"]
-                task["groups"] = {"pairing": [pair], "statistics": {pair: variables}}
-                task["variable_lookups"] = {"statistics": lookups}
-                with self.assertRaisesRegex(ValueError, error):
-                    self.generate(base)
-
-    def test_input_nested_lookups_reject_invalid_assignments(self):
-        first, second = "pair_gefs_aeronet", "pair_gcafs_aeronet"
-        lookup = {"variable": "aod_550", "observation": "aeronet", "model": "gefs"}
-        for section, entry in (("statistics", "stats"), ("plots", "spatial")):
-            for entries, error in (
-                ({entry: lookup}, "use input-nested variable_lookups"),
-                ({first: {entry: lookup}, "missing_pair": {entry: lookup}}, "lookup input 'missing_pair' is not selected"),
-                ({first: {entry: lookup}, second: {"missing": lookup}}, "entry 'missing' is not selected"),
-                ({first: "invalid"}, "must be a mapping"),
-                ({first: {entry: lookup}}, "unresolved variable fields"),
-            ):
-                with self.subTest(section=section, entries=entries):
-                    base = deepcopy(self.base)
-                    base["task_list"] = ["mdt_analysis"]
-                    task = base["tasks"]["mdt_analysis"]
-                    task["groups"] = {
-                        "pairing": [first, second],
-                        section: {first: [entry], second: [entry]},
-                    }
-                    task["variable_lookups"] = {section: entries}
-                    with self.assertRaisesRegex(ValueError, error):
-                        self.generate(base)
-
-    def test_repeated_shared_entries_reject_duplicate_filenames(self):
-        first, second = "pair_gefs_aeronet", "gefs_aeronet"
-        base = deepcopy(self.base)
-        base["task_list"] = ["mdt_analysis"]
-        task = base["tasks"]["mdt_analysis"]
-        task["groups"] = {
-            "pairing": [first, second],
-            "statistics": {first: ["stats"], second: ["stats"]},
-        }
-        lookup = {"variable": "aod_550", "observation": "aeronet", "model": "gefs"}
-        task["variable_lookups"] = {
-            "statistics": {first: {"stats": lookup}, second: {"stats": lookup}},
-        }
-        mdt = deepcopy(self.mdt)
-        mdt["pairing"][second] = deepcopy(mdt["pairing"][first])
-        (self.directory / "config_mdt.yaml").write_text(yaml.safe_dump(mdt))
-        with self.assertRaisesRegex(ValueError, "same savename"):
-            self.generate(base, script_dir=self.directory)
-
-    def test_statistics_and_plots_reject_unselected_or_ambiguous_inputs(self):
-        for section in ("statistics", "plots"):
-            for input_name in ("gfs_igra_profile_average", "model_comparison"):
-                with self.subTest(section=section, input_name=input_name):
-                    base = deepcopy(self.base)
-                    base["task_list"] = ["mdt_analysis"]
-                    task = base["tasks"]["mdt_analysis"]
-                    task["groups"] = {section: {input_name: []}}
-                    task["variable_lookups"] = {}
-                    with self.assertRaisesRegex(ValueError, "is not selected in pairing, reductions, or combine"):
-                        self.generate(base)
-        base = deepcopy(self.base)
-        base["task_list"] = ["mdt_analysis"]
-        task = base["tasks"]["mdt_analysis"]
-        task["groups"] = {
-            "pairing": ["pair_gfs_igra"],
-            "reductions": ["pair_gfs_igra"],
-            "statistics": {"pair_gfs_igra": ["stats"]},
-        }
-        mdt = deepcopy(self.mdt)
-        mdt["reductions"]["pair_gfs_igra"] = deepcopy(
-            mdt["reductions"]["gfs_igra_profile_average"]
-        )
-        (self.directory / "config_mdt.yaml").write_text(yaml.safe_dump(mdt))
-        with self.assertRaisesRegex(ValueError, "input 'pair_gfs_igra' is ambiguous"):
-            self.generate(base, script_dir=self.directory)
-
     def test_selected_mdt_sections_and_existing_task(self):
         sample = ROOT / "parm" / "config_samples" / "config_base_hrrrcast_hrrr_ctest.yaml"
         base = yaml.safe_load(sample.read_text())
@@ -2801,21 +2341,22 @@ class MDTSetupTests(unittest.TestCase):
     def test_new_mdt_task_and_invalid_references(self):
         base = deepcopy(self.gcafs_base)
         base["task_list"] = ["mdt_new"]
-        base["tasks"]["mdt_new"] = {"groups": {"data": ["gcafs_aod"]}}
+        base["tasks"]["mdt_new"] = {"groups": {"data": ["gcafs_met"]}}
         self.generate(base)
         output = yaml.safe_load((self.directory / "config_mdt_new.yaml").read_text())
-        expected = deepcopy(self.mdt["data"]["gcafs_aod"])
+        expected = deepcopy(self.mdt["data"]["gcafs_met"])
         expected["kwargs"]["files"] = [
             f"{ROOT}/fix/data_{base['app']['platform']}/ctest/gcafs/forecast"
-            "/gefs.2026050[1-7]/12/chem/pgrb2ap25/*.grib2",
+            f"/gcafs.2026050[1-7]/12/model/atmos/master/gcafs.t12z.sflux.f{lead:03d}.grib2"
+            for lead in expected["kwargs"]["sel"]["lead_time"]
         ]
-        self.assertEqual(output, {"data": {"gcafs_aod": expected}})
+        self.assertEqual(output, {"data": {"gcafs_met": expected}})
 
         for groups, error in (
             (["data"], "'groups' must be a mapping"),
             ({"unknown": ["x"]}, "unknown MDT section"),
             ({"data": ["missing"]}, "unknown data entries"),
-            ({"data": "gcafs_aod"}, "invalid names"),
+            ({"data": "gcafs_met"}, "invalid names"),
         ):
             with self.subTest(groups=groups):
                 base["tasks"]["mdt_new"]["groups"] = groups

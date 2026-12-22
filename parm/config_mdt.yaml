@@ -5,20 +5,6 @@
 # in days; 0 means 1.
 
 data:
-  gcafs_aod:
-    type: "gefs"
-    kwargs:
-      files: '{{ COMINgcafs }}/gefs.{{ yyyymmdd }}/{{ hh }}/chem/pgrb2ap25/*.grib2'
-      filters:
-        typeOfFirstFixedSurface: 10 # Entire atmosphere aerosol variables
-        shortName: "totAOD550"
-      # Local files are opened as-is; select the leads to analyze here (hours,
-      # same units as the readers' lead_time option). Keeping only leads 0-21h
-      # avoids repeated valid times where one cycle's 24h forecast overlaps the
-      # next cycle's analysis.
-      sel:
-        lead_time: [0, 3, 6, 9, 12, 15, 18, 21]
-
   gcafs_aer:
     type: "gefs"
     kwargs:
@@ -92,38 +78,6 @@ data:
       network_timeout: 300.0
       max_concurrent_requests: 4
 
-  gcafs_sst:
-    type: "gefs"
-    kwargs:
-      files:
-        - '{{ COMINgcafs }}/gcafs.{{ yyyymmdd }}/{{ hh }}/model/atmos/master/gcafs.t{{ hh }}z.sflux.f{{ lead_time }}.grib2'
-      filters:
-        # Replace with the model skin/surface temperature field when present
-        # (e.g. TMP at typeOfFirstFixedSurface=1, or SKT). Not in current output.
-        shortName: ["TMP"]
-        typeOfFirstFixedSurface: 1
-      sel:
-        lead_time: [0, 6, 12, 18]
-    zarr_store:
-      enabled: true
-      backend: "icechunk"
-      icechunk_url: "./zarr_stores/gcafs_sst_icechunk"
-      max_scan_attempts: 5
-      network_timeout: 300.0
-      max_concurrent_requests: 4
-
-  gefs_aod:
-    type: "gefs"
-    kwargs:
-      start_date: null  # Filled by setup.py.
-      end_date: null  # Filled by setup.py.
-      product: "aerosol"
-      lead_time: [0, 3, 6, 9, 12, 15, 18, 21]
-      # grib2io/xarray backend filtering compatible with PR 246 workflows
-      filters:
-        typeOfFirstFixedSurface: 10 # Entire atmosphere aerosol variables
-        shortName: "totAOD550"
-
   # GEFS-Aerosol (REMOTE). Emits tot_pm25_param193 — the same name GCAFS uses,
   # so the PM2.5 comparison needs no renaming either.
   gefs_aer:
@@ -165,35 +119,6 @@ data:
       offset:
         temperature: -273.15      # Kelvin to Celsius
 
-  gfs_t2m:
-    type: "gfs"
-    kwargs:
-      dates: []  # Filled by setup.py.
-      lead_time: [0, 3, 6, 9, 12, 15, 18, 21]
-      # grib2io/xarray backend filtering compatible with PR 246 workflows
-      filters:
-        typeOfFirstFixedSurface: 103 # 2 m above ground level
-        shortName: "TMP"
-      isel:
-        height_above_ground: 0
-      rename:
-        temperature: "TMP_2maboveground"
-        TMP: "TMP_2maboveground"
-      offset:
-        TMP_2maboveground: -273.15 # Kelvin to Celsius
-
-  gfs_wind10m:
-    type: "gfs"
-    kwargs:
-      dates: []  # Filled by setup.py.
-      lead_time: [0, 3, 6, 9, 12, 15, 18, 21, 24]
-      # GFS wind components are loaded at the 10 m level (level type 103, value 10)
-      filters:
-        typeOfFirstFixedSurface: 103 # 10 m above ground level
-        valueOfFirstFixedSurface: 10
-      isel:
-        height_above_ground: 0
-
   aeronet_obs:
     type: "aeronet"
     kwargs:
@@ -228,45 +153,11 @@ data:
       variables: ["temperature", "dew_point_temperature", "station_level_pressure", "wind_speed", "wind_direction", "relative_humidity"]
       layout: parquet     # compact per-station-year files (~MB vs tens of MB psv)
 
-  ghrsst_obs:
-    type: "ghrsst"
-    family: ghrsst
-    options:
-      dates: []  # Filled by setup.py.
-      product: ghrsst_ncei_avhrr_anl
-      time_mode: native      # explicit; 'emc' would shift analysis time +24h
-
-  icap_mme_model:
-    type: "icap_mme"
-    kwargs:
-      dates: []  # Filled by setup.py.
-      product: "MMC"
-      data_var: "modeaod550"
-      download: true
-
   igra2_obs:
     type: "igra2"
     kwargs:
       dates: []  # Filled by setup.py.
       site: "USM00072201"
-
-  ish_lite_obs:
-    type: ish_lite
-    kwargs:
-      dates: []  # Filled by setup.py.
-
-  ish_obs:
-    type: "ish_lite"
-    family: ish
-    options:
-      dates: []  # Filled by setup.py.
-      # box order: [latmin, lonmin, latmax, lonmax] — mid-Atlantic/Northeast.
-      box: [36.0, -80.0, 42.0, -72.0]
-      n_procs: 4
-    # Family conventions normalize t2m/dew_pt_temp degC->K and derive
-    # u_wind/v_wind from ws/wdir (meteorological convention).
-    # ISH 'press' is sea-level pressure; the model flux product carries
-    # station pressure (PRES), so pressure comparison is omitted here.
 
   ndbc_obs:
     type: "ndbc"
@@ -326,26 +217,9 @@ pairing:
     target: "aeronet_obs"
     method: "bilinear"
 
-  pair_gcafs_era5:
-    source: "gcafs_met"
-    target: "era5_obs"
-    method: "bilinear"
-
   pair_gcafs_ghcnh:
     source: "gcafs_met"
     target: "ghcnh_obs"
-    method: "bilinear"
-    kwargs:
-      time_tolerance: "90min"
-
-  pair_gcafs_ghrsst:
-    source: "gcafs_sst"
-    target: "ghrsst_obs"
-    method: "bilinear"
-
-  pair_gcafs_ish:
-    source: "gcafs_met"
-    target: "ish_obs"
     method: "bilinear"
     kwargs:
       time_tolerance: "90min"
@@ -376,32 +250,9 @@ pairing:
     target: "aeronet_obs"
     method: "nearest"
 
-  pair_gefs_icap:
-    source: "gefs_aod"
-    target: "icap_mme_model"
-    method: "bilinear"
-    kwargs:
-      merge: true
-      suffix: "_icap"
-
   pair_gfs_igra:
     source: "gfs_temp"
     target: "igra2_obs"
-    method: "nearest"
-
-  pair_gfs_ish_t2m:
-    source: "gfs_t2m"
-    target: "ish_lite_obs"
-    method: "nearest"
-
-  pair_gfs_ish_wind10m:
-    source: "gfs_wind10m"
-    target: "ish_lite_obs"
-    method: "nearest"
-
-  pair_icap_aeronet:
-    source: "icap_mme_model"
-    target: "aeronet_obs"
     method: "nearest"
 
   pair_met_multi:
@@ -455,6 +306,7 @@ plots:
         label: "Bias (Model - Obs)"
       savename: '{{ pair_name }}_{{ group_key }}{{ variable_suffix }}.png'
       title: '{{ app.forecast_type | upper }} vs {{ app.truth_obs_model | default(observation | default("OBS")) | upper }} Bias'
+
   conditional_quantile:
     input: null
     type: conditional_quantile
@@ -462,6 +314,7 @@ plots:
       savename: '{{ pair_name }}_{{ group_key }}{{ variable_suffix }}.png'
       obs_col: null
       mod_col: null
+
   perf_warm:
     input: null
     type: performance
@@ -474,6 +327,7 @@ plots:
       label: "level"
       title: 'Warm-event performance: {{ variable }}'
       savename: '{{ pair_name }}_{{ group_key }}{{ variable_suffix }}_{region}.png'
+
   radar:
     input: null
     type: "radar"
@@ -483,6 +337,7 @@ plots:
       mod_var: null
       metrics: ["R", "NMB", "NME", "RMSE", "MAE", "d1", "E1"]
       savename: '{{ pair_name }}_{{ group_key }}{{ variable_suffix }}_{region}.png'
+
   ridge_error:
     input: null
     type: "ridgeline"
@@ -496,6 +351,7 @@ plots:
       cmap: "coolwarm"
       title: '{{ app.forecast_type | upper }} vs {{ app.truth_obs_model | default(observation | default("OBS")) | upper }} error by region'
       savename: '{{ pair_name }}_{{ group_key }}{{ variable_suffix }}.png'
+
   rmse_map:
     input: null
     type: "statsmap"
@@ -506,6 +362,7 @@ plots:
         label: "RMSE"
       title: '{{ app.forecast_type | upper }}: {{ variable }}: RMSE'
       savename: '{{ pair_name }}_{{ group_key }}{{ variable_suffix }}_{region}.png'
+
   scatter:
     input: null
     type: scatter
@@ -515,6 +372,7 @@ plots:
       var2: null
       title: '{{ app.forecast_type | upper }} vs {{ app.truth_obs_model | default(observation | default("OBS")) | upper }} {{ variable }}'
       alpha: 0.7
+
   scorecard_bias:
     input: null
     type: "scorecard"
@@ -532,6 +390,7 @@ plots:
         humidity: "RH (%)"
       title: '{{ app.forecast_type | upper }}: bias by AR6 region (model - obs)'
       savename: '{{ pair_name }}_{{ group_key }}.png'
+
   # Region x metric for temperature alone: separates bias from scatter.
   scorecard_metrics:
     input: null
@@ -542,6 +401,7 @@ plots:
       cmap: "YlOrRd"
       title: '{{ app.forecast_type | upper }}: {{ variable }}, region x metric'
       savename: '{{ pair_name }}_{{ group_key }}{{ variable_suffix }}.png'
+
   scorecard_rmse:
     input: null
     type: "scorecard"
@@ -559,6 +419,7 @@ plots:
         humidity: "RH (%)"
       title: '{{ app.forecast_type | upper }}: RMSE by AR6 region'
       savename: '{{ pair_name }}_{{ group_key }}.png'
+
   spatial:
     input: null
     type: spatial_bias_scatter
@@ -576,6 +437,7 @@ plots:
         label: 'Bias (Model - Obs)'
       lon_coord: "longitude"
       lat_coord: "latitude"
+
   taylor:
     input: null
     type: taylor
@@ -585,6 +447,7 @@ plots:
       label1: '{{ app.truth_obs_model | default(observation | default("OBS")) | upper }}'
       show_error_table: true
       savename: '{{ pair_name }}_{{ group_key }}{{ variable_suffix }}.png'
+
   timeseries:
     input: null
     type: timeseries
@@ -598,6 +461,7 @@ plots:
         mod_col:
           label: '{{ app.forecast_type | upper }}'
           color: green
+
   timeseries_bias:
     input: null
     type: timeseriesstat
@@ -607,6 +471,7 @@ plots:
       var1: null
       var2: null
       freq: "1D"
+
   timeseries_rmse:
     input: null
     type: timeseriesstat
@@ -618,6 +483,7 @@ plots:
       freq: "1D"
       stat: rmse
       markersize: 1
+
   vertical_profile:
     input: null
     type: profile
@@ -637,18 +503,3 @@ save:
     input: "aeronet_obs"
     backend: "zarr"
     url: "./zarr_stores/aeronet_obs_saved.zarr"
-
-  save_paired_gefs:
-    input: "pair_gefs_aeronet"
-    backend: "zarr"
-    url: "./zarr_stores/pair_gefs_aeronet_saved.zarr"
-
-  save_paired_gcafs:
-    input: "pair_gcafs_aeronet"
-    backend: "zarr"
-    url: "./zarr_stores/pair_gcafs_aeronet_saved.zarr"
-
-  save_model_comparison:
-    input: "model_comparison"
-    backend: "zarr"
-    url: "./zarr_stores/gefs_gcafs_comparison_saved.zarr"
