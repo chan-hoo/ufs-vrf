@@ -132,6 +132,24 @@ data:
       interp_to_aod_values: [550., 670.]
       freq: "h"
 
+  gw_met:
+    type: "gefs"
+    kwargs:
+      files:
+        - '{{ COMINglobal_workflow }}/gfs.{{ yyyymmdd }}/{{ hh }}/model/gfs.t{{ hh }}z.master.f{{ lead_time }}.grib2'
+      filters:
+        shortName: ["TMP", "DPT", "UGRD", "VGRD", "PRES", "RH"]
+        typeOfFirstFixedSurface: [103, 105, 1]
+      sel:
+        lead_time: [0, 6, 12, 18]
+    zarr_store:
+      enabled: true
+      backend: "icechunk"
+      icechunk_url: "./zarr_stores/gcafs_met_icechunk"
+      max_scan_attempts: 5
+      network_timeout: 900.0
+      max_concurrent_requests: 8
+
   era5_obs:
     type: "era5"
     family: era5
@@ -153,6 +171,16 @@ data:
       variables: ["temperature", "dew_point_temperature", "station_level_pressure", "wind_speed", "wind_direction", "relative_humidity"]
       layout: parquet     # compact per-station-year files (~MB vs tens of MB psv)
 
+  ghcnh_obs_ena:
+    type: "ghcnh"
+    family: ghcnh
+    options:
+      start_date: null  # Filled by setup.py.
+      end_date: null  # Filled by setup.py.
+      box: [39.0, -78.0, 43.0, -70.0]
+      variables: ["temperature", "dew_point_temperature", "station_level_pressure", "wind_speed", "wind_direction", "relative_humidity"]
+      layout: parquet     # compact per-station-year files (~MB vs tens of MB psv)
+
   igra2_obs:
     type: "igra2"
     kwargs:
@@ -165,7 +193,6 @@ data:
     options:
       stations: ["44009", "44013", "44008", "44025"]   # verified live realtime files
       years: [2026]
-      # Explicit: October 2026 historical files are not published yet; the
       # realtime2 files hold the last ~45 days, which covers the period.
       realtime: true
       n_procs: 4
@@ -187,7 +214,8 @@ data:
     family: surfrad
     options:
       dates: []  # Filled by setup.py.
-      sites: ["bon", "gwn", "psu"]   # verified live; tbl intermittently 403
+      # sites: ["bon", "gwn", "psu"]   # verified live; tbl intermittently 403
+      sites: ["bon", "tbl", "dra", "fpk", "gwn", "psu", "sxf"]
 
 prep:
   store_dir: ./zarr_stores
@@ -254,6 +282,27 @@ pairing:
     source: "gfs_temp"
     target: "igra2_obs"
     method: "nearest"
+
+  pair_gw_ghcnh:
+    source: "gw_met"
+    target: "ghcnh_obs_ena"
+    method: "bilinear"
+    kwargs:
+      time_tolerance: "3h"
+
+  pair_gw_ndbc:
+    source: "gw_met"
+    target: "ndbc_obs"
+    method: "bilinear"
+    kwargs:
+      time_tolerance: "3h"
+
+  pair_gw_surfrad:
+    source: "gw_met"
+    target: "surfrad_obs"
+    method: "bilinear"
+    kwargs:
+      time_tolerance: "3h"
 
   pair_met_multi:
     sources: ["gcafs_met", "gefs_ctrl"]

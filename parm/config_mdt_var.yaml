@@ -29,6 +29,7 @@ dewpoint:
   gcafs: DPT
   gcafs_gefs: dew_point_temperature
   gefs: DPT
+  global_workflow: DPT
   era5: dewpoint_temperature_2m
   ghcnh: dew_point_temperature
   ish-lite: dew_pt_temp
@@ -41,6 +42,7 @@ humidity:
   gcafs: RH
   gcafs_gefs: relative_humidity
   gefs: RH
+  global_workflow: RH
   era5: relative_humidity_2m
   ghcnh: relative_humidity
   ish-lite: rh
@@ -51,6 +53,7 @@ lwdown:
   regions: [WNA, ENA, MED, EAS, WAF, SAS]
   metrics: [rmse, mb, mae, r2, ioa_m]
   gcafs: DLWRF
+  global_workflow: DLWRF
   surfrad: dw_ir
 
 pm25:
@@ -69,6 +72,7 @@ pressure:
   gcafs: PRES
   gcafs_gefs: pressure
   gefs: PRES
+  global_workflow: PRES
   ghcnh: station_level_pressure
   era5: surface_pressure
   ndbc: air_pressure
@@ -86,6 +90,7 @@ swdown:
   regions: [WNA, ENA, MED, EAS, WAF, SAS]
   metrics: [rmse, mb, mae, r2, ioa_m]
   gcafs: DSWRF
+  global_workflow: DSWRF
   surfrad: ghi
 
 temperature:
@@ -93,6 +98,7 @@ temperature:
   regions: [WNA, ENA, MED, EAS, WAF, SAS]
   metrics: [rmse, mb, mae, mse, mape, ioa_m, fac2, r2, d1, e1, ac]
   gfs: temperature
+  global_workflow: TMP
   igra: temp
 
 temperature_2m:
@@ -103,6 +109,7 @@ temperature_2m:
   gcafs_gefs: TMP
   gefs: TMP
   gfs: TMP_2maboveground
+  global_workflow: TMP
   ghcnh: temperature
   era5: temperature_2m
   ish-lite: t2m
@@ -115,6 +122,7 @@ u_wind_10m:
   gcafs: UGRD
   gcafs_gefs: u_wind_10m
   gefs: UGRD
+  global_workflow: UGRD
   era5: u_wind_10m
   ghcnh: u_wind
   ish-lite: u_wind
@@ -127,6 +135,7 @@ v_wind_10m:
   gcafs: VGRD
   gcafs_gefs: v_wind_10m
   gefs: VGRD
+  global_workflow: VGRD
   era5: v_wind_10m
   ghcnh: v_wind
   ish-lite: v_wind

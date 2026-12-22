@@ -1,13 +1,13 @@
 app:
   account: epic
-  exp_case_name: test_mdt_gcafs_multi
-  forecast_type: gcafs_gefs
+  exp_case_name: test_mdt_gw_multi
+  forecast_type: global_workflow
   platform: gaea-c6
   run_type: ctest
-#  truth_obs_model: null
+#  truth_obs_model: ghcnh
   workflow_manager: None
 nco_vars:
-  COMINgcafs: '{{ HOMEufsvrf }}/fix/data_{{ app.platform }}/ctest/gcafs/forecast'
+  COMINglobal_workflow: '{{ HOMEufsvrf }}/fix/data_{{ app.platform }}/ctest/global_workflow/forecast'
   envir: test
   KEEPDATA: 'YES'
   model_ver: v0.0.1
@@ -23,8 +23,8 @@ task_list:
 tasks:
   mdt_prep:
     groups:
-      data: &mdt_data [gcafs_met, gcafs_aer, gefs_ctrl, gefs_aer, ghcnh_obs, openaq_pm25, era5_obs]
-      prep: &mdt_prep [store_dir, summary_file, memory_limit, workers, threads_per_worker]
+      data: &mdt_data [gw_met, ghcnh_obs_ena, ndbc_obs]
+      prep: &mdt_prep [store_dir, summary_file]
     hpc:
       memory_per_node: null
       nprocs: 1
@@ -34,45 +34,26 @@ tasks:
     groups:
       data: *mdt_data
       prep: *mdt_prep
-      pairing: [pair_met_multi, pair_aer_multi, pair_era5_grid]
+      pairing: [pair_gw_ghcnh, pair_gw_ndbc]
       statistics:
-        pair_met_multi: [temperature_2m, dewpoint, wind_10m, pressure, humidity]
-        pair_aer_multi: [pm25]
-        pair_era5_grid: [temperature_2m, u_wind_10m]
+        pair_gw_ghcnh: [temperature_2m, dewpoint]
+        pair_gw_ndbc: [temperature_2m, dewpoint, pressure]
       plots:
-        pair_met_multi:
-          perf_warm: [temperature_2m]
-          radar: [temperature_2m]
-          ridge_error: [temperature_2m, wind_10m]
-          scorecard_bias: [temperature_2m, dewpoint, wind_10m, pressure, humidity]
-          scorecard_metrics: [temperature_2m]
-          scorecard_rmse: [temperature_2m, dewpoint, wind_10m, pressure, humidity]
+        pair_gw_ghcnh:
           spatial: [temperature_2m]
-          taylor: [temperature_2m]
-          timeseries_bias: [temperature_2m, wind_10m]
-        pair_aer_multi:
-          scatter: [pm25]
-    variable_lookups: # variables can be found in config_mdt_var.yaml
-      inputs:
-        pair_met_multi: {observation: ghcnh, model: "{{ app.forecast_type }}"}
-        pair_aer_multi: {observation: openaq, model: "{{ app.forecast_type }}"}
-        pair_era5_grid: {observation: era5, model: gcafs}
+        pair_gw_ndbc:
+          spatial: [temperature_2m]
+    variable_lookups:
       statistics:
-        pair_era5_grid:
-          kwargs: {dim: ["time"]}
+        pair_gw_ghcnh: {observation: ghcnh, model: "{{ app.forecast_type }}"}
+        pair_gw_ndbc: {observation: ndbc, model: "{{ app.forecast_type }}"}
       plots:
-        pair_met_multi:
-          kwargs:
-            ridge_error: {title: "GCAFS/GEFS vs GHCNH error by region"}
-            taylor: {label1: GHCNH}
-            timeseries_bias: {title: "GCAFS/GEFS vs GHCNH Bias {{ variable | upper }}", freq: "1D"}
-          variable_kwargs:
-            ridge_error:
-              temperature_2m: {x_range: [-12.0, 12.0], cmap: coolwarm}
-              wind_10m: {x_range: [-8.0, 8.0], cmap: viridis}
-        pair_aer_multi:
-          kwargs:
-            scatter: {title: "GCAFS/GEFS vs OPENAQ {{ variable | upper }}"}
+        pair_gw_ghcnh:
+          observation: ghcnh
+          model: "{{ app.forecast_type }}"
+        pair_gw_ndbc:
+          observation: ndbc
+          model: "{{ app.forecast_type }}"
     hpc:
       memory_per_node: null
       nprocs: 4
@@ -80,7 +61,7 @@ tasks:
     external_data: false
 common:
   cycles:
-    start: '2026-05-01T12:00:00'
+    start: '2021-12-22T00:00:00'
     step: 1
-    stop: '2026-05-03T12:00:00'
+    stop: '2021-12-22T00:00:00'
 
