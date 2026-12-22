@@ -367,6 +367,49 @@ class MDTSetupTests(unittest.TestCase):
             ["2026-10-15", "2026-10-16", "2026-10-17"],
         )
 
+    def test_ndbc_years_follow_cycle_dates(self):
+        base = deepcopy(self.base)
+        base["task_list"] = ["mdt_prep", "mdt_analysis"]
+        for task in base["task_list"]:
+            base["tasks"][task]["groups"] = {"data": ["ndbc_obs"]}
+            base["tasks"][task].pop("variable_lookups", None)
+        base["common"]["cycles"] = {
+            "start": "2025-12-30T12:00:00",
+            "stop": "2026-01-02T12:00:00",
+            "step": 1,
+        }
+        self.generate(base)
+        for task in base["task_list"]:
+            with self.subTest(task=task):
+                output = yaml.safe_load(
+                    (self.directory / f"config_{task}.yaml").read_text()
+                )
+                self.assertEqual(output["data"]["ndbc_obs"]["options"]["years"], [2025, 2026])
+
+    def test_mdt_years_follow_selected_cycles_and_preserve_explicit_values(self):
+        config = {"data": {
+            "empty": {"options": {"years": []}},
+            "null": {"kwargs": {"years": None}},
+            "explicit": {"options": {"years": [2022]}},
+            "absent": {"kwargs": {}},
+        }}
+        setup.populate_mdt_date_fields(
+            config, {"start": "2024-12-31", "stop": "2026-01-02", "step": 367},
+        )
+        self.assertEqual(config["data"]["empty"]["options"]["years"], [2024, 2026])
+        self.assertEqual(config["data"]["null"]["kwargs"]["years"], [2024, 2026])
+        self.assertEqual(config["data"]["explicit"]["options"]["years"], [2022])
+        self.assertNotIn("years", config["data"]["absent"]["kwargs"])
+
+        explicit = {"data": {"one": {"options": {"years": [2022]}}}}
+        setup.populate_mdt_date_fields(explicit, {})
+        self.assertEqual(explicit["data"]["one"]["options"]["years"], [2022])
+        with self.assertRaisesRegex(ValueError, "common.cycles.stop"):
+            setup.populate_mdt_date_fields(
+                {"data": {"one": {"options": {"years": []}}}},
+                {"start": "2026-01-01"},
+            )
+
     def test_explicit_mdt_dates_are_preserved_per_field(self):
         base = deepcopy(self.base)
         base["task_list"] = ["mdt_prep"]

@@ -68,7 +68,7 @@ class MDTSetup:
     
     @staticmethod
     def populate_mdt_date_fields(task_config: dict, cycles: dict) -> None:
-        """Populate unset date lists and ranges in selected MDT data entries."""
+        """Populate unset date and year lists and ranges in MDT data entries."""
         data = task_config.get("data")
         if not isinstance(data, dict):
             return
@@ -82,6 +82,15 @@ class MDTSetup:
             and "dates" in item[field]
             and (item[field]["dates"] is None or item[field]["dates"] == [])
         ]
+        year_lists = [
+            item[field]
+            for item in data.values()
+            if isinstance(item, dict)
+            for field in ("options", "kwargs")
+            if isinstance(item.get(field), dict)
+            and "years" in item[field]
+            and (item[field]["years"] is None or item[field]["years"] == [])
+        ]
         date_ranges = [
             item[field]
             for item in data.values()
@@ -90,12 +99,16 @@ class MDTSetup:
             if isinstance(item.get(field), dict)
             and any(key in item[field] and item[field][key] is None for key in ("start_date", "end_date"))
         ]
-        if not date_lists and not date_ranges:
+        if not date_lists and not year_lists and not date_ranges:
             return
     
         dates = MDTSetup.mdt_cycle_dates(cycles)
         for fields in date_lists:
             fields["dates"] = dates.copy()
+        if year_lists:
+            years = sorted({int(date[:4]) for date in dates})
+            for fields in year_lists:
+                fields["years"] = years.copy()
         for fields in date_ranges:
             if "start_date" in fields and fields["start_date"] is None:
                 fields["start_date"] = dates[0]

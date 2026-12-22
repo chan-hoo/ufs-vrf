@@ -372,9 +372,10 @@ per hour in that entry's `kwargs.sel.lead_time`. The selection must be a
 nonempty list of unique integer hours from 0 to 999. It can be combined with
 `{{ yyyymmdd }}`, which expands to cycle-date globs; other file patterns are
 preserved.
-Setup fills `dates` in data `options` or `kwargs` with the cycle-date list.
-For `kwargs.start_date` and `kwargs.end_date`, it uses the configured cycle
-start and stop dates. These fields require both cycle bounds.
+Setup fills null or empty `dates` and `years` in data `options` or `kwargs`
+with the cycle dates and their unique years, respectively. It fills null
+`start_date` and `end_date` with the configured cycle bounds. Explicit values
+are preserved; automatically filled fields require both cycle bounds.
 
 Setup also writes the selected platform's `run_cmd` to `config_common.yaml`.
 For `mdt_analysis`, it writes `nprocs_mdt_analysis` from that task's
