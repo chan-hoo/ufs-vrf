@@ -119,19 +119,6 @@ data:
       offset:
         temperature: -273.15      # Kelvin to Celsius
 
-  aeronet_obs:
-    type: "aeronet"
-    kwargs:
-      # AERONET data are retrieved from remote source (no local zarr required).
-      start_date: null  # Filled by setup.py.
-      end_date: null  # Filled by setup.py.
-      # Chunk long ranges to reduce risk of remote endpoint resets/timeouts.
-      n_chunks: 4
-      retries: 8
-      backoff_factor: 1.5
-      interp_to_aod_values: [550., 670.]
-      freq: "h"
-
   gw_met:
     type: "gefs"
     kwargs:
@@ -145,10 +132,41 @@ data:
     zarr_store:
       enabled: true
       backend: "icechunk"
-      icechunk_url: "./zarr_stores/gcafs_met_icechunk"
+      icechunk_url: "./zarr_stores/gw_met_icechunk"
       max_scan_attempts: 5
       network_timeout: 900.0
       max_concurrent_requests: 8
+
+  gw_sflux:
+    type: "gefs"
+    kwargs:
+      files:
+        - '{{ COMINglobal_workflow }}/gfs.{{ yyyymmdd }}/{{ hh }}/model/gfs.t{{ hh }}z.sflux.f{{ lead_time }}.grib2'
+      filters:
+        shortName: ["DSWRF", "DLWRF"]
+        typeOfFirstFixedSurface: 1
+      sel:
+        lead_time: [0, 6, 12, 18]
+    zarr_store:
+      enabled: true
+      backend: "icechunk"
+      icechunk_url: "./zarr_stores/gw_sflux_icechunk"
+      max_scan_attempts: 5
+      network_timeout: 300.0
+      max_concurrent_requests: 4
+
+  aeronet_obs:
+    type: "aeronet"
+    kwargs:
+      # AERONET data are retrieved from remote source (no local zarr required).
+      start_date: null  # Filled by setup.py.
+      end_date: null  # Filled by setup.py.
+      # Chunk long ranges to reduce risk of remote endpoint resets/timeouts.
+      n_chunks: 4
+      retries: 8
+      backoff_factor: 1.5
+      interp_to_aod_values: [550., 670.]
+      freq: "h"
 
   era5_obs:
     type: "era5"
@@ -299,7 +317,7 @@ pairing:
       time_tolerance: "3h"
 
   pair_gw_surfrad:
-    source: "gw_met"
+    source: "gw_sflux"
     target: "surfrad_obs"
     method: "bilinear"
     kwargs:
