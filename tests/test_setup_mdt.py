@@ -1577,8 +1577,8 @@ class MDTSetupTests(unittest.TestCase):
 
     def test_sample_task_leadtimes_and_postprocessing(self):
         cases = (
-            ("config_base_hrrrcast_hrrr_ctest.yaml", {"start": 0, "end": 6, "step": 3}),
-            ("config_base_eagle_gfs_ctest.yaml", {"start": 6, "end": 24, "step": 6}),
+            ("config_base_wxvx_hrrrcast_hrrr_ctest.yaml", {"start": 0, "end": 6, "step": 3}),
+            ("config_base_wxvx_eagle_gfs_ctest.yaml", {"start": 6, "end": 24, "step": 6}),
         )
         for filename, expected in cases:
             with self.subTest(sample=filename):
@@ -1590,7 +1590,7 @@ class MDTSetupTests(unittest.TestCase):
                 self.assertEqual(grid["leadtimes"], base["vx_grid2grid"]["leadtimes"])
                 self.assertEqual(post["leadtimes"], expected)
 
-        with (ROOT / "parm" / "config_samples" / "config_base_eagle_gfs_ctest.yaml").open() as stream:
+        with (ROOT / "parm" / "config_samples" / "config_base_wxvx_eagle_gfs_ctest.yaml").open() as stream:
             base = yaml.safe_load(stream)
         base["vx_grid2obs"]["leadtimes"] = {"start": 0, "step": 3, "stop": 18}
         base["prewxvx"]["leadtimes"] = {"step": 3, "stop": 12}
@@ -2376,7 +2376,7 @@ class MDTSetupTests(unittest.TestCase):
             self.generate(base)
 
     def test_selected_mdt_sections_and_existing_task(self):
-        sample = ROOT / "parm" / "config_samples" / "config_base_hrrrcast_hrrr_ctest.yaml"
+        sample = ROOT / "parm" / "config_samples" / "config_base_wxvx_hrrrcast_hrrr_ctest.yaml"
         base = yaml.safe_load(sample.read_text())
         base["tasks"]["mdt_prep"] = deepcopy(self.gcafs_base["tasks"]["mdt_prep"])
         base["nco_vars"]["COMINgcafs"] = self.base["nco_vars"]["COMINgcafs"]
@@ -2430,7 +2430,7 @@ class MDTSetupTests(unittest.TestCase):
                     self.generate(base)
 
     def test_mdt_file_is_required_only_for_mdt_tasks(self):
-        sample = ROOT / "parm" / "config_samples" / "config_base_hrrrcast_hrrr_ctest.yaml"
+        sample = ROOT / "parm" / "config_samples" / "config_base_wxvx_hrrrcast_hrrr_ctest.yaml"
         base = yaml.safe_load(sample.read_text())
         base["tasks"]["mdt_prep"] = deepcopy(self.base["tasks"]["mdt_prep"])
         base["task_list"] = ["vx_grid2grid"]
