@@ -40,6 +40,8 @@ tasks:
         pair_gw_surfrad: [swdown, lwdown]
       plots:
         pair_gw_ghcnh:
+          radar: [temperature_2m]
+          ridge_error: [temperature_2m]
           spatial: [temperature_2m]
         pair_gw_ndbc:
           spatial: [temperature_2m, dewpoint, pressure]
